@@ -1,13 +1,60 @@
 """Messages between a poster and the people who reply, notifications, reviews."""
 
-from flask import Blueprint, g, jsonify
+from flask import Blueprint, after_this_request, current_app, g, jsonify
 
 from auth import login_required
 from db import get_db
+from mail import RESERVED, send_later
 from ratelimit import limit
 from validation import fail, json_body, text
 
 social = Blueprint("social", __name__)
+
+
+EMAIL_SUBJECTS = {
+    "interest": "{actor} is interested in your gig",
+    "message": "New message from {actor}",
+    "hired": "{actor} chose you for a gig",
+    "review": "{actor} left you a review",
+}
+
+
+def queue_email(user_id, actor_id, kind, conversation_id):
+    """Email this notification once the request has succeeded."""
+    db = get_db()
+    # Withdrawing and replying again must not send a stream of email.
+    recent = db.execute(
+        "SELECT 1 FROM notifications WHERE user_id = %s AND conversation_id = %s "
+        "AND kind = %s AND created_at > now() - INTERVAL '1 hour'",
+        (user_id, conversation_id, kind),
+    ).fetchone()
+    user = db.execute(
+        "SELECT email, email_notifications FROM users WHERE id = %s", (user_id,)
+    ).fetchone()
+    if recent or not user["email_notifications"] or user["email"].endswith(RESERVED):
+        return
+
+    actor = db.execute("SELECT name FROM users WHERE id = %s", (actor_id,)).fetchone()
+    base = current_app.config["CLIENT_URL"]
+    # Message text stays in the app, so it is not copied into mailboxes.
+    email = (
+        user["email"],
+        EMAIL_SUBJECTS[kind].format(actor=actor["name"]),
+        f"Open the conversation:\n{base}/messages/{conversation_id}\n\n"
+        f"To stop these emails, change your settings:\n{base}/profile\n",
+    )
+
+    if "emails" not in g:
+        g.emails = []
+
+        @after_this_request
+        def send(response):
+            # A failed request was not committed, so there is nothing to tell.
+            if response.status_code < 400:
+                send_later(g.emails)
+            return response
+
+    g.emails.append(email)
 
 
 def notify(user_id, actor_id, kind, conversation_id):
@@ -22,6 +69,7 @@ def notify(user_id, actor_id, kind, conversation_id):
         ).rowcount
         if updated:
             return
+    queue_email(user_id, actor_id, kind, conversation_id)
     db.execute(
         "INSERT INTO notifications (user_id, actor_id, kind, conversation_id) "
         "VALUES (%s, %s, %s, %s)",

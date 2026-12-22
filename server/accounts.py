@@ -23,7 +23,12 @@ RESET_MAX_AGE = 60 * 60  # seconds
 
 
 def public_user(user):
-    return {"id": user["id"], "name": user["name"], "email": user["email"]}
+    return {
+        "id": user["id"],
+        "name": user["name"],
+        "email": user["email"],
+        "emailNotifications": user["email_notifications"],
+    }
 
 
 def taken_message(error):
@@ -76,12 +81,17 @@ def me():
 @accounts.patch("/me")
 @login_required
 def update_me():
-    name = name_field(json_body())
+    data = json_body()
+    name = name_field(data) if "name" in data else g.user["name"]
+    emails = data.get("emailNotifications", g.user["email_notifications"])
+    if not isinstance(emails, bool):
+        fail("emailNotifications must be true or false.")
     db = get_db()
     try:
         user = db.execute(
-            "UPDATE users SET name = %s WHERE id = %s RETURNING *",
-            (name, g.user["id"]),
+            "UPDATE users SET name = %s, email_notifications = %s "
+            "WHERE id = %s RETURNING *",
+            (name, emails, g.user["id"]),
         ).fetchone()
         db.commit()
     except psycopg.errors.UniqueViolation as error:

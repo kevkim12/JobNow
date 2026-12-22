@@ -140,6 +140,11 @@ MIGRATIONS = [
         JOIN conversations c ON c.gig_id = i.gig_id AND c.user_id = i.user_id
         WHERE i.message <> '';
     """,
+    # 4: members can turn notification emails off.
+    """
+    ALTER TABLE users
+        ADD COLUMN email_notifications BOOLEAN NOT NULL DEFAULT TRUE;
+    """,
 ]
 
 

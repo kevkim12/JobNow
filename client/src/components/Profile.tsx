@@ -44,6 +44,42 @@ function NameForm() {
   );
 }
 
+function EmailSettings() {
+  const { user, setUser } = useAuth();
+  const [saving, setSaving] = useState(false);
+
+  const change = async (enabled: boolean) => {
+    setSaving(true);
+    try {
+      const { data } = await api.patch("/me", { emailNotifications: enabled });
+      setUser(data);
+      message.success(enabled ? "Emails turned on." : "Emails turned off.");
+    } catch (error) {
+      message.error(errorText(error, "Could not update your settings."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="surface-card p-6">
+      <h2 className="text-xl font-black">Email notifications</h2>
+      <label className="mt-3 flex items-start gap-3">
+        <input
+          type="checkbox"
+          className="mt-1 h-5 w-5 accent-teal-500"
+          checked={user?.emailNotifications ?? false}
+          disabled={!user || saving}
+          onChange={(event) => change(event.target.checked)}
+        />
+        <span>
+          Email me about new replies, messages and reviews.
+        </span>
+      </label>
+    </div>
+  );
+}
+
 function PasswordForm() {
   const { login, user } = useAuth();
   const [current, setCurrent] = useState("");
@@ -112,6 +148,7 @@ export default function Profile() {
         <div className="grid items-start gap-6 md:grid-cols-2">
           <NameForm />
           <PasswordForm />
+          <EmailSettings />
         </div>
       ) : (
         <SignInPrompt>Log in to manage your account.</SignInPrompt>

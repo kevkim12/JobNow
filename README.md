@@ -29,6 +29,7 @@ JobNow is a work marketplace for people who want to move quickly between flexibl
 - Saved gigs and saved jobs.
 - Messages between posters and the people who reply, with in-app notifications.
 - Ratings and reviews between a poster and the person they hired.
+- Optional email notifications for replies, messages and reviews.
 - Job search through the JSearch API, called by the server so the key stays private.
 - Accounts with a profile page, password change and password reset by email.
 
@@ -123,6 +124,16 @@ GitHub Actions runs these tests, lints and builds the client, and checks the Doc
    CLIENT_URL=http://localhost:5173
    FLASK_DEBUG=1
    MAIL_TO_LOG=1
+   ```
+
+   Email notifications and password resets work with any SMTP provider. For [Resend](https://resend.com/docs/send-with-smtp), which has a free tier and needs a verified domain:
+
+   ```env
+   SMTP_HOST=smtp.resend.com
+   SMTP_PORT=587
+   SMTP_USER=resend
+   SMTP_PASSWORD=your-resend-api-key
+   MAIL_FROM=JobNow <notifications@your-domain.com>
    ```
 
    `RAPIDAPI_KEY` enables job search. Password reset emails need `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM`; without them, `MAIL_TO_LOG=1` writes the reset link to the server log. Set `FLASK_DEBUG=1` only for local development.

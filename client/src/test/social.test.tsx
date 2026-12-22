@@ -5,6 +5,7 @@ import api, { TOKEN_KEY } from "../api";
 import { AuthProvider } from "../components/AuthContext";
 import NotificationBell from "../components/layout/NotificationBell";
 import Messages from "../components/Messages";
+import Profile from "../components/Profile";
 import { NotificationsProvider } from "../components/NotificationsContext";
 
 const thread = {
@@ -64,6 +65,30 @@ function show(path: string) {
     </MemoryRouter>
   );
 }
+
+describe("email setting", () => {
+  it("turns notification emails off", async () => {
+    window.localStorage.setItem(TOKEN_KEY, "abc");
+    const me = { id: 1, name: "Tess", emailNotifications: true };
+    vi.spyOn(api, "get").mockResolvedValue({ data: me });
+    const patch = vi
+      .spyOn(api, "patch")
+      .mockResolvedValue({ data: { ...me, emailNotifications: false } });
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <Profile />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    const box = (await screen.findByRole("checkbox")) as HTMLInputElement;
+    await waitFor(() => expect(box.checked).toBe(true));
+    fireEvent.click(box);
+
+    await waitFor(() => expect(box.checked).toBe(false));
+    expect(patch).toHaveBeenCalledWith("/me", { emailNotifications: false });
+  });
+});
 
 describe("messaging", () => {
   it("sends a message and clears the box", async () => {
