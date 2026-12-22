@@ -14,6 +14,7 @@ import {
   validateName,
   validatePassword,
 } from "../utility/Validation";
+import { errorText } from "../constants";
 import BrandLogo from "./layout/BrandLogo";
 import Footer from "./layout/Footer";
 
@@ -36,15 +37,7 @@ export default function Signup() {
       navigate("/registration-successful");
       return response.data;
     } catch (error) {
-      if (error.response && error.response.status === 400) {
-        setError("Email already exists.");
-      } else {
-        const errorMessage = error.response
-          ? error.response.data.error
-          : "Signup failed";
-        console.error(errorMessage);
-        setError(errorMessage);
-      }
+      setError(errorText(error, "Signup failed. Please try again."));
     }
   };
 
@@ -93,7 +86,7 @@ export default function Signup() {
                       ? Promise.resolve()
                       : Promise.reject(
                           new Error(
-                            "Name must be alphanumeric and between 2 to 20 characters long"
+                            "Name may use up to 18 letters, numbers and inner spaces"
                           )
                         ),
                 },

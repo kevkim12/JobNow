@@ -18,18 +18,17 @@ JobNow is a work marketplace for people who want to move quickly between flexibl
 - Flask-Cors
 - PostgreSQL
 - RapidAPI JSearch API
+- Docker and GitHub Actions
 - Render
 
 ## Features
 
-- Responsive landing page that introduces JobNow and routes users to gigs or jobs.
-- Gig marketplace with searchable local posts, pricing, location details, and descriptions.
-- Create-gig modal for posting new short-term work opportunities.
-- User signup and login backed by a Flask API and PostgreSQL database.
-- Bookmarking flow for saving and removing gigs from a personal shortlist.
-- Saved gigs page that loads a user's bookmarked gig posts.
-- Job search page that fetches external listings from the JSearch API.
-- Direct apply links for job-search results.
+- Gig board with keyword, location, category and price filters, sorting and paging.
+- Post, edit, delete and mark gigs as filled; only the poster can change a gig.
+- "I'm interested" replies, which share your name and email with the poster.
+- Saved gigs and saved jobs.
+- Job search through the JSearch API, called by the server so the key stays private.
+- Accounts with a profile page, password change and password reset by email.
 
 ## Screenshots
 
@@ -67,7 +66,7 @@ JobNow is a work marketplace for people who want to move quickly between flexibl
 
 3. Open http://localhost:8080. The API runs on port 5000. If a port is taken, set `CLIENT_PORT` or `SERVER_PORT` in `.env`.
 
-To add demo gigs and a demo account (listed in `server/seed.py`):
+To add demo gigs and accounts (listed in `server/seed.py`):
 
 ```bash
 docker compose exec -T server python - < server/seed.py
@@ -116,7 +115,15 @@ GitHub Actions runs these tests, lints and builds the client, and checks the Doc
    ```env
    FLASK_SECRET_KEY=replace-with-a-long-random-value
    DATABASE_URL=postgresql://localhost/jobnow
+
+   # Optional
+   RAPIDAPI_KEY=your-rapidapi-key
+   CLIENT_URL=http://localhost:5173
+   FLASK_DEBUG=1
+   MAIL_TO_LOG=1
    ```
+
+   `RAPIDAPI_KEY` enables job search. Password reset emails need `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM`; without them, `MAIL_TO_LOG=1` writes the reset link to the server log. Set `FLASK_DEBUG=1` only for local development.
 
    `FLASK_SECRET_KEY` signs login tokens, and the server will not start without it. Generate one with:
 
@@ -152,7 +159,7 @@ GitHub Actions runs these tests, lints and builds the client, and checks the Doc
    createdb jobnow
    ```
 
-   Optional: reset the database. The server creates any missing tables on startup, so this is only needed to delete all existing data.
+   Optional: reset the database. The server applies database migrations on startup, so this is only needed to delete all existing data.
 
    ```bash
    python init.py
@@ -172,25 +179,19 @@ GitHub Actions runs these tests, lints and builds the client, and checks the Doc
    cd client
    ```
 
-2. Create a `.env` file and add your JSearch API key:
-
-   ```env
-   VITE_API_KEY=your-rapidapi-key
-   ```
-
-3. Install client dependencies:
+2. Install client dependencies:
 
    ```bash
    npm install
    ```
 
-4. To use your local Flask server, add this line to `client/.env`. Without it, the client calls the production server.
+3. To use your local Flask server, add this line to `client/.env`. Without it, the client calls the production server.
 
    ```env
    VITE_API_URL=http://localhost:5000
    ```
 
-5. Start the Vite development server:
+4. Start the Vite development server:
 
    ```bash
    npm run dev

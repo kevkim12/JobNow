@@ -7,7 +7,12 @@ import {
 import { AuthProvider } from "./components/AuthContext";
 import Gigs from "./components/Gigs";
 import Home from "./components/Home";
+import ForgotPassword from "./components/ForgotPassword";
 import JobList from "./components/JobList";
+import MyGigs from "./components/MyGigs";
+import NotFound from "./components/NotFound";
+import Profile from "./components/Profile";
+import ResetPassword from "./components/ResetPassword";
 import Navbar from "./components/layout/Navbar";
 import Login from "./components/Login";
 import RegistrationSuccessful from "./components/RegistrationSuccessful";
@@ -20,7 +25,12 @@ function Root() {
       <AuthProvider>
         <Navbar />
         <Routes>
-          <Route path="/*" element={<Home />} />
+          <Route path="/" element={<Home />} />
+          <Route path="/my-gigs" element={<MyGigs />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="*" element={<NotFound />} />
           <Route path="/gigs/*" element={<Gigs />} />
           <Route path="/jobs/*" element={<JobList />} />
           <Route path="/login/*" element={<Login />} />

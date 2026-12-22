@@ -1,10 +1,11 @@
 import {
   BookFilled,
   BookOutlined,
-  DollarOutlined,
+  CalendarOutlined,
   EnvironmentOutlined,
   UserOutlined,
 } from "@ant-design/icons";
+import { Popconfirm } from "antd";
 
 function getInitials(name = "") {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -23,71 +24,147 @@ function getPriceLabel(price) {
   if (price === undefined || price === null || price === "") {
     return "Open rate";
   }
+  return `$${Number(price).toLocaleString("en-US")}`;
+}
 
-  const value = String(price);
-  return value.startsWith("$") ? value : `$${value}`;
+function getDateLabel(value) {
+  return new Date(value).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
 export default function GigCard({
-  post,
+  gig,
   isLoggedIn,
-  isBookmarked,
-  onBookmark,
-  savedView = false,
+  onToggleSaved,
+  onInterest,
+  onWithdraw,
+  onEdit,
+  onToggleStatus,
+  onDelete,
+  onShowReplies,
 }) {
-  const name = post.name || "JobNow member";
-  const subject = post.subject || "Untitled gig";
-  const location = post.location || "Location pending";
-  const description = post.description || "No description provided yet.";
+  const name = gig.name || "JobNow member";
+  const filled = gig.status === "filled";
 
   return (
-    <article className="surface-card overflow-hidden transition hover:-translate-y-1 hover:shadow-xl">
-      <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-start">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md bg-slate-950 text-lg font-black text-teal-300">
-          {getInitials(name)}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <p className="flex items-center gap-2 text-sm font-bold text-slate-500">
-                <UserOutlined />
-                {name}
-              </p>
-              <h2 className="mt-2 text-2xl font-black leading-tight text-slate-950">
-                {subject}
-              </h2>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-md bg-orange-100 px-3 py-2 text-sm font-black text-orange-700">
-                <DollarOutlined />
-                {getPriceLabel(post.price)}
+    <article className="surface-card flex gap-4 p-5 transition hover:shadow-md">
+      <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-md bg-slate-950 font-black text-teal-300 sm:flex">
+        {getInitials(name)}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap gap-2 text-xs font-bold">
+              <span className="tag bg-teal-50 text-teal-700">
+                {gig.category}
               </span>
-              {isLoggedIn && (
-                <button
-                  id={post.id}
-                  type="button"
-                  aria-label={isBookmarked ? "Remove saved gig" : "Save gig"}
-                  className={`inline-flex h-10 w-10 items-center justify-center rounded-md border text-lg transition ${
-                    isBookmarked
-                      ? "border-teal-500 bg-teal-500 text-slate-950"
-                      : "border-slate-200 bg-white text-slate-600 hover:border-teal-400 hover:text-teal-700"
-                  }`}
-                  onClick={() => onBookmark(post.id)}
-                >
-                  {isBookmarked ? <BookFilled /> : <BookOutlined />}
-                </button>
+              {filled && (
+                <span className="tag bg-slate-200 text-slate-600">Filled</span>
+              )}
+              {gig.owned && (
+                <span className="tag bg-slate-950 text-white">Your gig</span>
               )}
             </div>
+            <h2 className="mt-2 break-words text-xl font-black text-slate-950">
+              {gig.subject}
+            </h2>
           </div>
-          <p className="mt-4 flex items-center gap-2 text-sm font-semibold text-slate-500">
-            <EnvironmentOutlined className="text-teal-600" />
-            {location}
-          </p>
-          <p className="mt-4 leading-7 text-slate-700">{description}</p>
-          {savedView && (
-            <p className="mt-5 text-sm font-bold text-teal-700">
-              Saved to your shortlist
-            </p>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="rounded-md bg-orange-100 px-3 py-2 text-sm font-black text-orange-700">
+              {getPriceLabel(gig.price)}
+            </span>
+            {isLoggedIn && onToggleSaved && (
+              <button
+                type="button"
+                aria-label={gig.saved ? "Remove saved gig" : "Save gig"}
+                className={`icon-button ${gig.saved ? "icon-button-on" : ""}`}
+                onClick={() => onToggleSaved(gig)}
+              >
+                {gig.saved ? <BookFilled /> : <BookOutlined />}
+              </button>
+            )}
+          </div>
+        </div>
+
+        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-slate-500">
+          <span>
+            <UserOutlined /> {name}
+          </span>
+          <span>
+            <EnvironmentOutlined /> {gig.location}
+          </span>
+          {gig.created_at && (
+            <span>
+              <CalendarOutlined /> {getDateLabel(gig.created_at)}
+            </span>
+          )}
+        </p>
+        <p className="mt-3 whitespace-pre-line break-words leading-7 text-slate-700">
+          {gig.description}
+        </p>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {gig.owned ? (
+            <>
+              <button
+                type="button"
+                className="small-action"
+                onClick={() => onShowReplies(gig)}
+              >
+                Replies ({gig.interest_count})
+              </button>
+              <button
+                type="button"
+                className="small-action"
+                onClick={() => onEdit(gig)}
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                className="small-action"
+                onClick={() => onToggleStatus(gig)}
+              >
+                {filled ? "Reopen" : "Mark as filled"}
+              </button>
+              <Popconfirm
+                title="Delete this gig?"
+                description="This cannot be undone."
+                okText="Delete"
+                okButtonProps={{ danger: true }}
+                onConfirm={() => onDelete(gig)}
+              >
+                <button type="button" className="small-action text-red-700">
+                  Delete
+                </button>
+              </Popconfirm>
+            </>
+          ) : gig.interested ? (
+            <>
+              <span className="tag bg-teal-100 text-teal-800">
+                Interest sent
+              </span>
+              <button
+                type="button"
+                className="small-action"
+                onClick={() => onWithdraw(gig)}
+              >
+                Withdraw
+              </button>
+            </>
+          ) : (
+            !filled && (
+              <button
+                type="button"
+                className="small-action small-action-main"
+                onClick={() => onInterest(gig)}
+              >
+                I&apos;m interested
+              </button>
+            )
           )}
         </div>
       </div>

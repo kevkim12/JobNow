@@ -1,0 +1,54 @@
+import { LockOutlined } from "@ant-design/icons";
+import { NavLink, useLocation } from "react-router-dom";
+import Footer from "./Footer";
+
+export default function Page({ eyebrow, title, intro, actions, children }) {
+  return (
+    <div className="page-shell flex flex-col">
+      <main className="flex-1">
+        <section className="border-b border-slate-200 bg-white">
+          <div className="content-wrap flex flex-col gap-6 py-10 md:flex-row md:items-end md:justify-between">
+            <div className="max-w-2xl">
+              <p className="eyebrow">{eyebrow}</p>
+              <h1 className="mt-3 text-3xl font-black text-slate-950 sm:text-4xl">
+                {title}
+              </h1>
+              {intro && <p className="mt-3 leading-7 text-slate-600">{intro}</p>}
+            </div>
+            {actions}
+          </div>
+        </section>
+        <section className="content-wrap py-8">{children}</section>
+      </main>
+      <Footer />
+    </div>
+  );
+}
+
+export function EmptyState({ title, children }) {
+  return (
+    <div className="surface-card px-6 py-14 text-center">
+      <p className="text-xl font-black text-slate-950">{title}</p>
+      <div className="mt-2 text-slate-600">{children}</div>
+    </div>
+  );
+}
+
+export function SignInPrompt({ children }) {
+  const location = useLocation();
+  return (
+    <div className="surface-card mx-auto max-w-xl p-8 text-center">
+      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-md bg-slate-950 text-2xl text-teal-300">
+        <LockOutlined />
+      </div>
+      <p className="mt-5 text-slate-600">{children}</p>
+      <NavLink
+        to="/login"
+        state={{ from: location.pathname }}
+        className="primary-action mt-6"
+      >
+        Log in
+      </NavLink>
+    </div>
+  );
+}

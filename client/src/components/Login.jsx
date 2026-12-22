@@ -5,7 +5,7 @@ import {
 } from "@ant-design/icons";
 import { Button, Form, Input } from "antd";
 import { useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import api from "../api";
 import { useAuth } from "./AuthContext";
 import BrandLogo from "./layout/BrandLogo";
@@ -14,6 +14,7 @@ import Footer from "./layout/Footer";
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,8 +29,8 @@ export default function Login() {
         email,
         password,
       });
-      login(response.data.token);
-      navigate("/");
+      login(response.data.token, response.data.user);
+      navigate(location.state?.from || "/");
     } catch (error) {
       const errorMessage = error.response
         ? error.response.data.error
@@ -114,6 +115,12 @@ export default function Login() {
             >
               {error || "Invalid login credentials."}
             </p>
+            <NavLink
+              to="/forgot-password"
+              className="mb-4 block text-right text-sm font-bold text-teal-700"
+            >
+              Forgot password?
+            </NavLink>
             <Form.Item>
               <Button
                 type="primary"

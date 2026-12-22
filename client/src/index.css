@@ -76,3 +76,33 @@
     @apply rounded-md border border-slate-200 bg-white shadow-sm;
   }
 }
+
+@layer components {
+  .field-label {
+    @apply grid gap-1 text-sm font-bold text-slate-700;
+  }
+
+  .form-error {
+    @apply rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700;
+  }
+
+  .tag {
+    @apply inline-flex items-center rounded-md px-2 py-1 text-xs font-bold;
+  }
+
+  .icon-button {
+    @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-lg text-slate-600 transition hover:border-teal-400 hover:text-teal-700 focus:outline-none focus:ring-4 focus:ring-teal-100;
+  }
+
+  .icon-button-on {
+    @apply border-teal-500 bg-teal-500 text-slate-950 hover:text-slate-950;
+  }
+
+  .small-action {
+    @apply inline-flex min-h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm font-bold text-slate-700 transition hover:border-slate-400 focus:outline-none focus:ring-4 focus:ring-teal-100;
+  }
+
+  .small-action-main {
+    @apply border-slate-950 bg-slate-950 text-white hover:border-slate-800 hover:bg-slate-800;
+  }
+}

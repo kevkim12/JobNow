@@ -9,8 +9,11 @@ services:
     env: static
     staticPublishPath: client/dist
     buildCommand: cd client && npm install && npm run build
-    envVars:
-      - key: VITE_API_KEY
+    routes:
+      # Lets React Router handle links such as /reset-password.
+      - type: rewrite
+        source: /*
+        destination: /index.html
 
   - type: web
     name: jobnow-server
@@ -24,3 +27,18 @@ services:
         fromDatabase:
           name: jobnow-db
           property: connectionString
+      - key: TRUST_PROXY
+        value: "1"
+      # The address of the deployed client, used in password reset emails.
+      - key: CLIENT_URL
+        value: https://jobnow.onrender.com
+      - key: RAPIDAPI_KEY
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        sync: false

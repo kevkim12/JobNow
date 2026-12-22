@@ -1,152 +1,138 @@
-import { SolutionOutlined, SearchOutlined } from "@ant-design/icons";
+import { SearchOutlined } from "@ant-design/icons";
 import { message } from "antd";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { NavLink } from "react-router-dom";
+import api from "../api";
+import { errorText } from "../constants";
+import useSavedJobs from "../hooks/useSavedJobs";
+import { useAuth } from "./AuthContext";
 import JobTile from "./JobTile";
-import Footer from "./layout/Footer";
+import Page, { EmptyState } from "./layout/Page";
 
 const popularSearches = ["Warehouse", "Retail", "Remote support"];
 
 export default function JobList() {
-  const [jobs, setJobs] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const apiKey = import.meta.env.VITE_API_KEY;
+  const { isLoggedIn } = useAuth();
+  const saved = useSavedJobs(isLoggedIn);
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState({ status: "idle", jobs: [] });
+  const latest = useRef(0);
 
-  const fetchData = async (query = searchQuery) => {
-    setLoading(true);
-
-    try {
-      const fetchedData = await fetch(
-        `https://jsearch.p.rapidapi.com/search?query=${encodeURIComponent(
-          query
-        )}&page=1&num_pages=5&rapidapi-key=${apiKey}`
-      );
-      const { data } = await fetchedData.json();
-      setJobs(Array.isArray(data) ? data : []);
-    } catch (error) {
-      console.error("Error fetching jobs:", error);
-      message.error("Unable to load jobs right now.");
-      setJobs([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSearchButtonClick = () => {
-    if (searchQuery.trim() !== "") {
-      fetchData();
-    } else {
+  const runSearch = async (text) => {
+    const term = text.trim();
+    if (!term) {
       message.error("Please enter a search query.");
+      return;
+    }
+    // Only the newest search may update the page.
+    const id = ++latest.current;
+    setSearch({ status: "loading", jobs: [] });
+    try {
+      const { data } = await api.get("/jobs/search", { params: { q: term } });
+      if (id === latest.current) {
+        setSearch({ status: "done", jobs: data, term });
+      }
+    } catch (error) {
+      if (id === latest.current) {
+        setSearch({
+          status: "error",
+          jobs: [],
+          term,
+          error: errorText(error, "Unable to reach job search right now."),
+        });
+      }
     }
   };
 
-  const handlePopularSearch = (query) => {
-    setSearchQuery(query);
-    fetchData(query);
-  };
+  const { status, jobs } = search;
 
   return (
-    <div className="page-shell">
-      <main>
-        <section className="border-b border-slate-200 bg-white">
-          <div className="content-wrap py-12">
-            <div className="max-w-2xl">
-              <p className="eyebrow">Job search</p>
-              <h1 className="mt-3 text-4xl font-black text-slate-950 sm:text-5xl">
-                Search roles with a sharper view.
-              </h1>
-              <p className="mt-4 text-lg leading-8 text-slate-600">
-                Find full-time, part-time, and remote opportunities with direct
-                application links.
-              </p>
-            </div>
+    <Page
+      eyebrow="Job search"
+      title="Search roles with a sharper view."
+      intro="Find full-time, part-time and remote opportunities with direct application links."
+      actions={
+        isLoggedIn && (
+          <NavLink to="/saved?tab=jobs" className="secondary-action">
+            Saved jobs ({saved.jobs.length})
+          </NavLink>
+        )
+      }
+    >
+      <form
+        role="search"
+        className="search-panel"
+        onSubmit={(event) => {
+          event.preventDefault();
+          runSearch(query);
+        }}
+      >
+        <input
+          type="search"
+          aria-label="Search jobs"
+          placeholder="Search by role, company or keyword"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className="search-input"
+        />
+        <button type="submit" className="primary-action">
+          <SearchOutlined />
+          Search
+        </button>
+      </form>
+      <div className="mb-6 mt-3 flex flex-wrap gap-2">
+        {popularSearches.map((term) => (
+          <button
+            key={term}
+            type="button"
+            className="small-action"
+            onClick={() => {
+              setQuery(term);
+              runSearch(term);
+            }}
+          >
+            {term}
+          </button>
+        ))}
+      </div>
 
-            <div className="search-panel mt-8">
-              <div className="flex min-h-12 flex-1 items-center gap-2 rounded-md bg-slate-50 px-3">
-                <SearchOutlined className="text-slate-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="Search by role, company, or keyword"
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      handleSearchButtonClick();
-                    }
-                  }}
-                  className="search-input"
-                />
-              </div>
-              <button onClick={handleSearchButtonClick} className="primary-action">
-                <SearchOutlined />
-                Search
-              </button>
-            </div>
-
-            <div className="mt-5 flex flex-wrap gap-2">
-              {popularSearches.map((query) => (
-                <button
-                  key={query}
-                  type="button"
-                  onClick={() => handlePopularSearch(query)}
-                  className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-600 transition hover:border-teal-300 hover:bg-teal-50 hover:text-slate-950"
-                >
-                  {query}
-                </button>
-              ))}
-            </div>
+      {status === "idle" && (
+        <EmptyState title="Start with a job search.">
+          Try a role, company, skill, or one of the quick searches above.
+        </EmptyState>
+      )}
+      {status === "loading" && (
+        <EmptyState title="Searching listings…">
+          Pulling fresh job results.
+        </EmptyState>
+      )}
+      {status === "error" && (
+        <div role="alert">
+          <EmptyState title="The search did not work.">{search.error}</EmptyState>
+        </div>
+      )}
+      {status === "done" && jobs.length === 0 && (
+        <EmptyState title={`No jobs found for “${search.term}”.`}>
+          Try a broader role or a different keyword.
+        </EmptyState>
+      )}
+      {jobs.length > 0 && (
+        <>
+          <p className="mb-3 text-sm font-bold text-slate-500">
+            {jobs.length} roles found
+          </p>
+          <div className="grid gap-4">
+            {jobs.map((job) => (
+              <JobTile
+                key={job.job_id}
+                job={job}
+                saved={saved.isSaved(job)}
+                onToggleSaved={isLoggedIn ? saved.toggle : undefined}
+              />
+            ))}
           </div>
-        </section>
-
-        <section className="content-wrap py-10">
-          {jobs.length > 0 && (
-            <div className="mb-5 flex items-center gap-2 text-sm font-bold text-slate-500">
-              <SolutionOutlined className="text-teal-600" />
-              {jobs.length} roles found
-            </div>
-          )}
-
-          {loading ? (
-            <div className="surface-card py-16 text-center">
-              <p className="text-xl font-black text-slate-950">
-                Searching listings...
-              </p>
-              <p className="mt-2 text-slate-600">
-                Pulling fresh job results for your search.
-              </p>
-            </div>
-          ) : jobs.length > 0 ? (
-            <div className="grid gap-5">
-              {jobs.map((job) => (
-                <JobTile
-                  key={job.job_id}
-                  name={job.employer_name}
-                  logo={job.employer_logo}
-                  apply={job.job_apply_link}
-                  jobType={job.job_employment_type}
-                  jobTitle={job.job_title}
-                  city={job.job_city}
-                  state={job.job_state}
-                  country={job.job_country}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="surface-card py-16 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-md bg-slate-950 text-2xl text-teal-300">
-                <SolutionOutlined />
-              </div>
-              <p className="mt-5 text-xl font-black text-slate-950">
-                Start with a job search.
-              </p>
-              <p className="mt-2 text-slate-600">
-                Try a role, company, skill, or one of the quick searches above.
-              </p>
-            </div>
-          )}
-        </section>
-      </main>
-      <Footer />
-    </div>
+        </>
+      )}
+    </Page>
   );
 }
