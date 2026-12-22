@@ -30,6 +30,8 @@ JobNow is a work marketplace for people who want to move quickly between flexibl
 - Messages between posters and the people who reply, with in-app notifications.
 - Ratings and reviews between a poster and the person they hired.
 - Optional email notifications for replies, messages and reviews.
+- Up to three photos per gig, resized and stripped of location data.
+- Saved searches that notify you when a matching gig is posted.
 - Job search through the JSearch API, called by the server so the key stays private.
 - Accounts with a profile page, password change and password reset by email.
 

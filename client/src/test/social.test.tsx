@@ -32,6 +32,7 @@ const notifications = {
       id: 1,
       kind: "message",
       conversation_id: 3,
+      gig_id: 1,
       created_at: "2026-01-02T12:00:00Z",
       read: false,
       actor_name: "Other",

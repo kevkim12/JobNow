@@ -245,10 +245,10 @@ def list_notifications():
     rows = db.execute(
         "SELECT n.id, n.kind, n.conversation_id, n.created_at, "
         "n.read_at IS NOT NULL AS read, a.name AS actor_name, "
-        "g.subject AS gig_subject FROM notifications n "
+        "g.id AS gig_id, g.subject AS gig_subject FROM notifications n "
         "JOIN users a ON a.id = n.actor_id "
         "LEFT JOIN conversations c ON c.id = n.conversation_id "
-        "LEFT JOIN gigs g ON g.id = c.gig_id "
+        "LEFT JOIN gigs g ON g.id = COALESCE(c.gig_id, n.gig_id) "
         "WHERE n.user_id = %s ORDER BY n.created_at DESC, n.id DESC LIMIT 20",
         (g.user["id"],),
     ).fetchall()

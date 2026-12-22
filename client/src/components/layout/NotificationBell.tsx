@@ -6,6 +6,11 @@ import { dateTime } from "../../constants";
 import type { Notification } from "../../types";
 import { useNotifications } from "../NotificationsContext";
 
+const link = ({ kind, conversation_id, gig_id }: Notification) => {
+  if (kind === "match") return `/gigs/${gig_id}`;
+  return conversation_id ? `/messages/${conversation_id}` : "/messages";
+};
+
 const describe = ({ kind, actor_name, gig_subject }: Notification) => {
   const gig = gig_subject ? `“${gig_subject}”` : "a gig";
   return {
@@ -13,6 +18,7 @@ const describe = ({ kind, actor_name, gig_subject }: Notification) => {
     message: `New message from ${actor_name} about ${gig}`,
     hired: `${actor_name} chose you for ${gig}`,
     review: `${actor_name} left you a review for ${gig}`,
+    match: `New gig matching your search: ${gig}`,
   }[kind];
 };
 
@@ -40,11 +46,7 @@ export default function NotificationBell() {
             {items.map((item) => (
               <li key={item.id}>
                 <NavLink
-                  to={
-                    item.conversation_id
-                      ? `/messages/${item.conversation_id}`
-                      : "/messages"
-                  }
+                  to={link(item)}
                   onClick={() => setOpen(false)}
                   className={`mb-1 block rounded-md p-2 text-sm ${
                     item.read

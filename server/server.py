@@ -9,6 +9,8 @@ from accounts import accounts
 from db import close_db
 from gigs import gigs
 from jobs import jobs
+from photos import photos
+from searches import searches
 from schema import init_db
 from social import social
 
@@ -43,7 +45,7 @@ def create_app():
 
     init_db(database_url)
     app.teardown_appcontext(close_db)
-    for blueprint in (accounts, gigs, jobs, social):
+    for blueprint in (accounts, gigs, jobs, photos, searches, social):
         app.register_blueprint(blueprint)
     return app
 

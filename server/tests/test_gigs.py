@@ -130,7 +130,7 @@ def test_deleting_a_gig_removes_its_bookmarks_and_replies(client, account):
 def test_old_data_survives_migration(server):
     url = server.app.config["DATABASE_URL"]
     with psycopg.connect(url) as db:
-        db.execute("DROP TABLE schema_migrations, reviews, notifications, messages, conversations, saved_jobs, interests, saved_gigs, gigs, users")
+        db.execute("DROP TABLE schema_migrations, saved_searches, gig_photos, reviews, notifications, messages, conversations, saved_jobs, interests, saved_gigs, gigs, users")
         db.execute(schema.MIGRATIONS[0])
         db.execute(
             "INSERT INTO gigs (name, subject, location, description, price) "

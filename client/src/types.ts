@@ -21,6 +21,7 @@ export interface Gig {
   owned: boolean;
   saved: boolean;
   interested: boolean;
+  photos: number[];
   poster_id: number | null;
   poster_rating: number | null;
   poster_reviews: number;
@@ -85,8 +86,9 @@ export interface Thread extends Conversation {
 
 export interface Notification {
   id: number;
-  kind: "interest" | "message" | "hired" | "review";
+  kind: "interest" | "message" | "hired" | "review" | "match";
   conversation_id: number | null;
+  gig_id: number | null;
   created_at: string;
   read: boolean;
   actor_name: string;
@@ -114,4 +116,10 @@ export interface Profile {
   rating: number | null;
   review_count: number;
   reviews: Review[];
+}
+
+export interface SavedSearch {
+  id: number;
+  name: string;
+  filters: Record<string, string>;
 }

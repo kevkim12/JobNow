@@ -34,7 +34,9 @@ SELECT = """
            (SELECT COUNT(*) FROM reviews r
              WHERE r.reviewee_id = g.user_id) AS poster_reviews,
            (SELECT c.id FROM conversations c
-             WHERE c.gig_id = g.id AND c.user_id = %(viewer)s) AS conversation_id
+             WHERE c.gig_id = g.id AND c.user_id = %(viewer)s) AS conversation_id,
+           ARRAY(SELECT p.id FROM gig_photos p
+                  WHERE p.gig_id = g.id ORDER BY p.id) AS photos
     FROM gigs g LEFT JOIN users u ON u.id = g.user_id
 """
 
@@ -95,6 +97,32 @@ def gig_fields(data):
     }
 
 
+def alert_saved_searches(gig_id, poster_id):
+    """Tell members whose saved search matches a new gig. The caller commits."""
+    db = get_db()
+    searches = db.execute(
+        "SELECT user_id, filters FROM saved_searches WHERE user_id <> %s",
+        (poster_id,),
+    ).fetchall()
+    told = set()
+    for search in searches:
+        if search["user_id"] in told:
+            continue
+        where, params = build_filters(search["filters"])
+        matches = db.execute(
+            "SELECT 1 FROM gigs g LEFT JOIN users u ON u.id = g.user_id WHERE "
+            + " AND ".join(["g.id = %(id)s", *where]),
+            {**params, "id": gig_id},
+        ).fetchone()
+        if matches:
+            told.add(search["user_id"])
+            db.execute(
+                "INSERT INTO notifications (user_id, actor_id, kind, gig_id) "
+                "VALUES (%s, %s, 'match', %s)",
+                (search["user_id"], poster_id, gig_id),
+            )
+
+
 def positive_int(name, default, maximum):
     try:
         return min(max(int(request.args.get(name, default)), 1), maximum)
@@ -106,6 +134,40 @@ def like(value):
     """A substring pattern that treats % and _ in user input literally."""
     escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return f"%{escaped}%"
+
+
+def build_filters(args):
+    """SQL conditions for the search filters in args. Used by saved searches too."""
+    where, params = [], {}
+    query = args.get("q", "").strip()[:100].replace("\x00", "")
+    if query:
+        params["q"] = like(query)
+        where.append(
+            "(g.subject ILIKE %(q)s OR g.description ILIKE %(q)s "
+            "OR g.location ILIKE %(q)s OR COALESCE(u.name, g.name) ILIKE %(q)s)"
+        )
+    location = args.get("location", "").strip()[:100].replace("\x00", "")
+    if location:
+        params["location"] = like(location)
+        where.append("g.location ILIKE %(location)s")
+    category = args.get("category", "")
+    if category:
+        if category not in CATEGORIES:
+            fail("Unknown category.")
+        params["category"] = category
+        where.append("g.category = %(category)s")
+    for name, operator in (("min_price", ">="), ("max_price", "<=")):
+        value = price_value(args.get(name), name)
+        if value is not None:
+            params[name] = value
+            where.append(f"g.price {operator} %({name})s")
+    return where, params
+
+
+@gigs.get("/gigs/<int:gig_id>")
+def show_gig(gig_id):
+    user = current_user()
+    return jsonify(find_gig(gig_id, user["id"] if user else None))
 
 
 @gigs.get("/gigs")
@@ -130,28 +192,9 @@ def list_gigs():
     else:
         where.append("g.status = 'open'")
 
-    query = args.get("q", "").strip()[:100].replace("\x00", "")
-    if query:
-        params["q"] = like(query)
-        where.append(
-            "(g.subject ILIKE %(q)s OR g.description ILIKE %(q)s "
-            "OR g.location ILIKE %(q)s OR COALESCE(u.name, g.name) ILIKE %(q)s)"
-        )
-    location = args.get("location", "").strip()[:100].replace("\x00", "")
-    if location:
-        params["location"] = like(location)
-        where.append("g.location ILIKE %(location)s")
-    category = args.get("category", "")
-    if category:
-        if category not in CATEGORIES:
-            fail("Unknown category.")
-        params["category"] = category
-        where.append("g.category = %(category)s")
-    for name, operator in (("min_price", ">="), ("max_price", "<=")):
-        value = price_value(args.get(name), name)
-        if value is not None:
-            params[name] = value
-            where.append(f"g.price {operator} %({name})s")
+    conditions, filter_params = build_filters(args)
+    where += conditions
+    params.update(filter_params)
 
     order = SORTS.get(args.get("sort", "newest"))
     if not order:
@@ -192,6 +235,7 @@ def create_gig():
         "%(price)s, %(category)s) RETURNING id",
         {**fields, "user_id": g.user["id"], "name": g.user["name"]},
     ).fetchone()["id"]
+    alert_saved_searches(gig_id, g.user["id"])
     db.commit()
     return jsonify(find_gig(gig_id, g.user["id"])), 201
 

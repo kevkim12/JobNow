@@ -107,7 +107,7 @@ def test_earlier_replies_become_conversations(server):
     url = server.app.config["DATABASE_URL"]
     with psycopg.connect(url) as db:
         db.execute(
-            "DROP TABLE schema_migrations, reviews, notifications, messages, "
+            "DROP TABLE schema_migrations, saved_searches, gig_photos, reviews, notifications, messages, "
             "conversations, saved_jobs, interests, saved_gigs, gigs, users"
         )
         db.execute(schema.MIGRATIONS[0])

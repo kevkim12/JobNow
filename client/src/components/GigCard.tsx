@@ -5,8 +5,9 @@ import {
   EnvironmentOutlined,
   UserOutlined,
 } from "@ant-design/icons";
-import { Popconfirm } from "antd";
+import { Image, Popconfirm } from "antd";
 import { NavLink } from "react-router-dom";
+import { photoUrl } from "../constants";
 import type { Gig } from "../types";
 import Stars from "./Stars";
 
@@ -86,7 +87,9 @@ export default function GigCard({
               )}
             </div>
             <h2 className="mt-2 break-words text-xl font-black text-slate-950 dark:text-slate-100">
-              {gig.subject}
+              <NavLink to={`/gigs/${gig.id}`} className="hover:underline">
+                {gig.subject}
+              </NavLink>
             </h2>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -132,6 +135,23 @@ export default function GigCard({
         <p className="mt-3 whitespace-pre-line break-words leading-7 text-slate-700 dark:text-slate-300">
           {gig.description}
         </p>
+
+        {gig.photos.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Image.PreviewGroup>
+              {gig.photos.map((id, index) => (
+                <Image
+                  key={id}
+                  src={photoUrl(id)}
+                  alt={`Photo ${index + 1} of ${gig.subject}`}
+                  width={96}
+                  height={96}
+                  className="rounded-md object-cover"
+                />
+              ))}
+            </Image.PreviewGroup>
+          </div>
+        )}
 
         <div className="mt-4 flex flex-wrap gap-2">
           {gig.owned ? (

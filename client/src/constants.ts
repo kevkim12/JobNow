@@ -1,4 +1,5 @@
 import { isAxiosError } from "axios";
+import API_URL from "./config";
 
 // Keep in step with CATEGORIES in server/schema.py.
 export const CATEGORIES = [
@@ -26,3 +27,8 @@ export const dateTime = (value: string) =>
     hour: "numeric",
     minute: "2-digit",
   });
+
+// Keep in step with server/photos.py.
+export const MAX_PHOTOS = 3;
+export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+export const photoUrl = (id: number) => `${API_URL}/photos/${id}`;

@@ -1,3 +1,5 @@
+import threading
+
 import pytest
 
 GIG = {"subject": "Move a sofa", "location": "L", "description": "D", "price": 60}
@@ -76,3 +78,6 @@ def test_a_mail_failure_does_not_break_the_request(server, client, people, monke
     monkeypatch.setenv("SMTP_PORT", "1")  # nothing listens here
     response = client.put("/gigs/1/interest", json={}, headers=people[1])
     assert response.status_code == 204
+    # Let the sender finish while the settings above still apply.
+    for thread in set(threading.enumerate()) - {threading.current_thread()}:
+        thread.join(timeout=15)

@@ -145,6 +145,30 @@ MIGRATIONS = [
     ALTER TABLE users
         ADD COLUMN email_notifications BOOLEAN NOT NULL DEFAULT TRUE;
     """,
+    # 5: gig photos, saved searches and alerts for new matches.
+    """
+    CREATE TABLE gig_photos (
+        id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        gig_id INTEGER NOT NULL REFERENCES gigs(id) ON DELETE CASCADE,
+        data BYTEA NOT NULL
+    );
+    CREATE INDEX idx_gig_photos_gig ON gig_photos(gig_id);
+
+    CREATE TABLE saved_searches (
+        id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        filters JSONB NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX idx_saved_searches_user ON saved_searches(user_id);
+
+    ALTER TABLE notifications
+        ADD COLUMN gig_id INTEGER REFERENCES gigs(id) ON DELETE CASCADE,
+        DROP CONSTRAINT notifications_kind_check,
+        ADD CONSTRAINT notifications_kind_check
+            CHECK (kind IN ('interest', 'message', 'hired', 'review', 'match'));
+    """,
 ]
 
 
