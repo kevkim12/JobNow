@@ -1,145 +1,62 @@
 import os
-from flask import Flask, request, jsonify, g
-import sqlite3
-from flask_cors import CORS
+
 from dotenv import load_dotenv
+from flask import Flask
+from flask_cors import CORS
+from werkzeug.middleware.proxy_fix import ProxyFix
+
+from accounts import accounts
+from db import close_db
+from gigs import gigs
+from jobs import jobs
+from photos import photos
+from safety import safety
+from searches import searches
+from schema import init_db
+from social import social
 
 load_dotenv()
 
-app = Flask(__name__)
-CORS(app, resources={r"/*": {"origins": "*"}})
-app.secret_key = os.getenv("FLASK_SECRET_KEY", "default_secret_key")
 
-database_url = os.getenv("DATABASE_URL", "sqlite:///database.db")
+def create_app():
+    app = Flask(__name__)
+    CORS(app, resources={r"/*": {"origins": "*"}})
 
-if database_url.startswith("sqlite:///"):
-    DATABASE = database_url.split("sqlite:///")[-1]
-else:
-    raise ValueError("Currently, only SQLite database URLs are supported.")
+    app.secret_key = os.getenv("FLASK_SECRET_KEY")
+    if not app.secret_key:
+        # Login tokens are signed with this key, so a guessable default would
+        # let anyone forge one.
+        raise RuntimeError("FLASK_SECRET_KEY is not set.")
 
-def get_db():
-    db = getattr(g, "_database", None)
-    if db is None:
-        db = g._database = sqlite3.connect(DATABASE)
-    db.row_factory = sqlite3.Row
-    return db
+    database_url = os.getenv("DATABASE_URL", "")
+    if not database_url.startswith(("postgres://", "postgresql://")):
+        raise RuntimeError("DATABASE_URL must be a postgresql:// URL.")
 
-@app.teardown_appcontext
-def close_connection(exception):
-    db = getattr(g, "_database", None)
-    if db is not None:
-        db.close()
+    app.config.update(
+        DATABASE_URL=database_url,
+        TOKEN_MAX_AGE=7 * 24 * 60 * 60,  # seconds
+        CLIENT_URL=os.getenv("CLIENT_URL", "http://localhost:5173").rstrip("/"),
+        # Reset links are secrets, so they are only logged when asked for.
+        MAIL_TO_LOG=os.getenv("MAIL_TO_LOG") == "1",
+        MAX_CONTENT_LENGTH=64 * 1024,
+    )
+    if os.getenv("TRUST_PROXY") == "1":
+        # Behind one reverse proxy, the client address is in X-Forwarded-For.
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)
 
-@app.route("/signup", methods=["POST"])
-def signup():
-    db = get_db()
-    data = request.json
-    cursor = db.cursor()
-    try:
-        cursor.execute("INSERT INTO users (name, email, password) VALUES (?, ?, ?)",
-                    (data["name"], data["email"], data["password"]))
-        db.commit()
-        return jsonify({"message": "User created successfully"}), 201
-    except sqlite3.IntegrityError as e:
-        return jsonify({"error": str(e)}), 400
-    except Exception as e:
-        return jsonify({"error": "Server error", "details": str(e)}), 500
+    init_db(database_url)
+    app.teardown_appcontext(close_db)
+    for blueprint in (accounts, gigs, jobs, photos, safety, searches, social):
+        app.register_blueprint(blueprint)
+    return app
 
-@app.route("/login", methods=["POST"])
-def login():
-    db = get_db()
-    data = request.json
-    cursor = db.cursor()
-    cursor.execute("SELECT * FROM users WHERE email = ? AND password = ?",
-                (data["email"], data["password"]))
-    user = cursor.fetchone()
-    if user:
-        return jsonify({"message": "Login successful", "user_id": user["id"]}), 200
-    return jsonify({"error": "Invalid credentials"}), 401
 
-@app.route("/gigs", methods=["POST"])
-def create_gig():
-    db = get_db()
-    data = request.json
-    cursor = db.cursor()
-    cursor.execute("INSERT INTO gigs (name, subject, location, description, price) VALUES (?, ?, ?, ?, ?)",
-                (data["name"], data["subject"], data["location"], data["description"], data["price"]))
-    db.commit()
-    return jsonify({"message": "Gig created successfully"}), 201
-
-@app.route("/gigs", methods=["GET"])
-def get_gigs():
-    db = get_db()
-    cursor = db.cursor()
-    cursor.execute("SELECT * FROM gigs")
-    gigs = cursor.fetchall()
-    return jsonify([dict(gig) for gig in gigs]), 200
-
-@app.route("/save_gig", methods=["POST"])
-def save_gig():
-    db = get_db()
-    data = request.json
-    user_id = data["userId"]
-    gig_id = data["gigId"]
-    cursor = db.cursor()
-
-    cursor.execute("SELECT * FROM saved_gigs WHERE user_id = ? AND gig_id = ?", (user_id, gig_id))
-    existing = cursor.fetchone()
-
-    try:
-        if existing:
-            cursor.execute("DELETE FROM saved_gigs WHERE user_id = ? AND gig_id = ?", (user_id, gig_id))
-            db.commit()
-            return jsonify({"message": "Bookmark removed"}), 200
-        else:
-            cursor.execute("INSERT INTO saved_gigs (user_id, gig_id) VALUES (?, ?)", (user_id, gig_id))
-            db.commit()
-            return jsonify({"message": "Bookmark added"}), 201
-    except sqlite3.IntegrityError as e:
-        db.rollback()
-        return jsonify({"error": str(e)}), 400
-    except Exception as e:
-        db.rollback()
-        return jsonify({"error": "Server error", "details": str(e)}), 500
-
-@app.route("/saved_gigs", methods=["GET"])
-def check_gig():
-    user_id = request.args.get("user_id")
-    gig_id = request.args.get("gig_id")
-
-    if not user_id or not gig_id:
-        return jsonify({"error": "Missing user_id or gig_id"}), 400
-
-    db = get_db()
-    cursor = db.cursor()
-    try:
-        cursor.execute("SELECT 1 FROM saved_gigs WHERE user_id = ? AND gig_id = ?", (user_id, gig_id))
-        is_saved = cursor.fetchone()
-        if is_saved:
-            return jsonify({"saved": True}), 200
-        else:
-            return jsonify({"saved": False}), 200
-    except Exception as e:
-        return jsonify({"error": "Server error", "details": str(e)}), 500
-
-@app.route("/load_saved", methods=["GET"])
-def load_saved():
-    user_id = request.args.get("user_id")
-    if not user_id:
-        return jsonify({"error": "Missing user_id"}), 400
-
-    db = get_db()
-    cursor = db.cursor()
-    try:
-        cursor.execute("""
-            SELECT gigs.* FROM gigs
-            JOIN saved_gigs ON gigs.id = saved_gigs.gig_id
-            WHERE saved_gigs.user_id = ?
-        """, (user_id,))
-        saved_gigs = cursor.fetchall()
-        return jsonify([dict(gig) for gig in saved_gigs]), 200
-    except Exception as e:
-        return jsonify({"error": "Server error", "details": str(e)}), 500
+app = create_app()
 
 if __name__ == "__main__":
-    app.run(debug=True, host='0.0.0.0', port=int(os.environ.get('PORT', 5000)))
+    # The debugger can run code, so it is opt-in and the default is local only.
+    app.run(
+        debug=os.getenv("FLASK_DEBUG") == "1",
+        host=os.getenv("HOST", "127.0.0.1"),
+        port=int(os.getenv("PORT", "5000")),
+    )

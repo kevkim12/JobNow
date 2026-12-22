@@ -25,3 +25,7 @@ dist-ssr
 
 # Enviornment Variables
 *.env
+
+# Playwright output
+test-results
+playwright-report

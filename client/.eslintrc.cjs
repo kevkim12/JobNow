@@ -1,11 +1,13 @@
 module.exports = {
   root: true,
   env: { browser: true, es2020: true },
+  parser: "@typescript-eslint/parser",
   extends: [
     "eslint:recommended",
     "plugin:react/recommended",
     "plugin:react/jsx-runtime",
     "plugin:react-hooks/recommended",
+    "plugin:@typescript-eslint/recommended",
   ],
   ignorePatterns: ["dist", ".eslintrc.cjs"],
   parserOptions: { ecmaVersion: "latest", sourceType: "module" },
@@ -18,7 +20,7 @@ module.exports = {
   },
   overrides: [
     {
-      files: ["tailwind.config.js", "postcss.config.js"],
+      files: ["tailwind.config.ts", "postcss.config.js"],
       env: { node: true },
     },
   ],
