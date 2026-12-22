@@ -1,14 +1,27 @@
 import os
-from flask import Flask, request, jsonify, g
 import sqlite3
-from flask_cors import CORS
+from functools import wraps
+
 from dotenv import load_dotenv
+from flask import Flask, request, jsonify, g
+from flask_cors import CORS
+from itsdangerous import BadSignature, URLSafeTimedSerializer
+from werkzeug.security import check_password_hash
+
+from schema import hash_password, init_db
 
 load_dotenv()
 
 app = Flask(__name__)
 CORS(app, resources={r"/*": {"origins": "*"}})
-app.secret_key = os.getenv("FLASK_SECRET_KEY", "default_secret_key")
+app.secret_key = os.getenv("FLASK_SECRET_KEY")
+if not app.secret_key:
+    # Login tokens are signed with this key, so a guessable default would let
+    # anyone forge one.
+    raise RuntimeError("FLASK_SECRET_KEY is not set.")
+
+TOKEN_MAX_AGE = 7 * 24 * 60 * 60  # seconds
+tokens = URLSafeTimedSerializer(app.secret_key, salt="auth-token")
 
 database_url = os.getenv("DATABASE_URL", "sqlite:///database.db")
 
@@ -16,6 +29,8 @@ if database_url.startswith("sqlite:///"):
     DATABASE = database_url.split("sqlite:///")[-1]
 else:
     raise ValueError("Currently, only SQLite database URLs are supported.")
+
+init_db(DATABASE)
 
 def get_db():
     db = getattr(g, "_database", None)
@@ -30,6 +45,26 @@ def close_connection(exception):
     if db is not None:
         db.close()
 
+def login_required(view):
+    """Require a valid bearer token and expose its owner as g.user_id."""
+
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+        if scheme != "Bearer" or not token:
+            return jsonify({"error": "Please log in."}), 401
+        try:
+            user_id = tokens.loads(token, max_age=TOKEN_MAX_AGE)
+        except BadSignature:  # also covers expired tokens
+            return jsonify({"error": "Please log in again."}), 401
+        user = get_db().execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not user:
+            return jsonify({"error": "Please log in again."}), 401
+        g.user_id = user["id"]
+        return view(*args, **kwargs)
+
+    return wrapped
+
 @app.route("/signup", methods=["POST"])
 def signup():
     db = get_db()
@@ -37,7 +72,7 @@ def signup():
     cursor = db.cursor()
     try:
         cursor.execute("INSERT INTO users (name, email, password) VALUES (?, ?, ?)",
-                    (data["name"], data["email"], data["password"]))
+                    (data["name"], data["email"], hash_password(data["password"])))
         db.commit()
         return jsonify({"message": "User created successfully"}), 201
     except sqlite3.IntegrityError as e:
@@ -50,14 +85,14 @@ def login():
     db = get_db()
     data = request.json
     cursor = db.cursor()
-    cursor.execute("SELECT * FROM users WHERE email = ? AND password = ?",
-                (data["email"], data["password"]))
+    cursor.execute("SELECT * FROM users WHERE email = ?", (data["email"],))
     user = cursor.fetchone()
-    if user:
-        return jsonify({"message": "Login successful", "user_id": user["id"]}), 200
+    if user and check_password_hash(user["password"], data["password"]):
+        return jsonify({"message": "Login successful", "token": tokens.dumps(user["id"])}), 200
     return jsonify({"error": "Invalid credentials"}), 401
 
 @app.route("/gigs", methods=["POST"])
+@login_required
 def create_gig():
     db = get_db()
     data = request.json
@@ -76,10 +111,11 @@ def get_gigs():
     return jsonify([dict(gig) for gig in gigs]), 200
 
 @app.route("/save_gig", methods=["POST"])
+@login_required
 def save_gig():
     db = get_db()
     data = request.json
-    user_id = data["userId"]
+    user_id = g.user_id
     gig_id = data["gigId"]
     cursor = db.cursor()
 
@@ -103,12 +139,13 @@ def save_gig():
         return jsonify({"error": "Server error", "details": str(e)}), 500
 
 @app.route("/saved_gigs", methods=["GET"])
+@login_required
 def check_gig():
-    user_id = request.args.get("user_id")
+    user_id = g.user_id
     gig_id = request.args.get("gig_id")
 
-    if not user_id or not gig_id:
-        return jsonify({"error": "Missing user_id or gig_id"}), 400
+    if not gig_id:
+        return jsonify({"error": "Missing gig_id"}), 400
 
     db = get_db()
     cursor = db.cursor()
@@ -123,10 +160,9 @@ def check_gig():
         return jsonify({"error": "Server error", "details": str(e)}), 500
 
 @app.route("/load_saved", methods=["GET"])
+@login_required
 def load_saved():
-    user_id = request.args.get("user_id")
-    if not user_id:
-        return jsonify({"error": "Missing user_id"}), 400
+    user_id = g.user_id
 
     db = get_db()
     cursor = db.cursor()

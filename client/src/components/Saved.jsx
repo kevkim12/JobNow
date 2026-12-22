@@ -1,15 +1,14 @@
 import { LockOutlined, SearchOutlined } from "@ant-design/icons";
 import { Pagination, message } from "antd";
-import axios from "axios";
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
-import API_URL from "../config";
+import api from "../api";
 import { useAuth } from "./AuthContext";
 import GigCard from "./GigCard";
 import Footer from "./layout/Footer";
 
 export default function Saved() {
-  const { userId, isLoggedIn } = useAuth();
+  const { isLoggedIn } = useAuth();
   const [input, setInput] = useState("");
   const [filteredPosts, setFilteredPosts] = useState([]);
   const [posts, setPosts] = useState([]);
@@ -25,7 +24,7 @@ export default function Saved() {
   };
 
   useEffect(() => {
-    if (!isLoggedIn || !userId) {
+    if (!isLoggedIn) {
       return;
     }
 
@@ -37,8 +36,8 @@ export default function Saved() {
           .filter((post) => post.id)
           .map(async (post) => {
             try {
-              const response = await axios.get(
-                `${API_URL}/saved_gigs?user_id=${userId}&gig_id=${post.id}`
+              const response = await api.get(
+                `/saved_gigs?gig_id=${post.id}`
               );
               return [post.id, response.data.saved];
             } catch (error) {
@@ -61,7 +60,7 @@ export default function Saved() {
     return () => {
       isCurrent = false;
     };
-  }, [posts, userId, isLoggedIn]);
+  }, [posts, isLoggedIn]);
 
   useEffect(() => {
     const savedPosts = JSON.parse(localStorage.getItem("posts"));
@@ -78,20 +77,17 @@ export default function Saved() {
 
   useEffect(() => {
     const fetchPosts = async () => {
-      if (!isLoggedIn || !userId) {
+      if (!isLoggedIn) {
         return;
       }
 
       try {
-        const response = await axios.get(
-          `${API_URL}/load_saved?user_id=${userId}`,
-          {
-            params: {
-              page: currentPage,
-              pageSize: pageSize,
-            },
-          }
-        );
+        const response = await api.get("/load_saved", {
+          params: {
+            page: currentPage,
+            pageSize: pageSize,
+          },
+        });
         setPosts(response.data);
         setFilteredPosts(response.data);
       } catch (error) {
@@ -100,7 +96,7 @@ export default function Saved() {
     };
 
     fetchPosts();
-  }, [currentPage, userId, isLoggedIn]);
+  }, [currentPage, isLoggedIn]);
 
   const bookmarkPost = async (gigId) => {
     if (!gigId) {
@@ -108,10 +104,7 @@ export default function Saved() {
     }
 
     try {
-      const response = await axios.post(`${API_URL}/save_gig`, {
-        userId,
-        gigId,
-      });
+      const response = await api.post("/save_gig", { gigId });
       if (response.data.message.includes("added")) {
         setBookmarkedPosts((prev) => ({ ...prev, [gigId]: true }));
       } else if (response.data.message.includes("removed")) {

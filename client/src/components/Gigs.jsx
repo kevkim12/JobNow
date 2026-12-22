@@ -1,8 +1,8 @@
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
 import { Button, Modal, Pagination, message } from "antd";
-import axios from "axios";
 import { useEffect, useState } from "react";
-import API_URL from "../config";
+import { useNavigate } from "react-router-dom";
+import api from "../api";
 import { useAuth } from "./AuthContext";
 import GigCard from "./GigCard";
 import Footer from "./layout/Footer";
@@ -18,7 +18,8 @@ export default function Gigs() {
   const [filteredPosts, setFilteredPosts] = useState([]);
   const [price, setPrice] = useState("");
   const [error, setError] = useState("");
-  const { userId, isLoggedIn } = useAuth();
+  const { isLoggedIn } = useAuth();
+  const navigate = useNavigate();
   const [bookmarkedPosts, setBookmarkedPosts] = useState({});
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 2;
@@ -31,7 +32,7 @@ export default function Gigs() {
   };
 
   useEffect(() => {
-    if (!isLoggedIn || !userId) {
+    if (!isLoggedIn) {
       return;
     }
 
@@ -43,8 +44,8 @@ export default function Gigs() {
           .filter((post) => post.id)
           .map(async (post) => {
             try {
-              const response = await axios.get(
-                `${API_URL}/saved_gigs?user_id=${userId}&gig_id=${post.id}`
+              const response = await api.get(
+                `/saved_gigs?gig_id=${post.id}`
               );
               return [post.id, response.data.saved];
             } catch (error) {
@@ -67,7 +68,7 @@ export default function Gigs() {
     return () => {
       isCurrent = false;
     };
-  }, [posts, userId, isLoggedIn]);
+  }, [posts, isLoggedIn]);
 
   useEffect(() => {
     const savedPosts = JSON.parse(localStorage.getItem("posts"));
@@ -85,7 +86,7 @@ export default function Gigs() {
   useEffect(() => {
     const fetchPosts = async () => {
       try {
-        const response = await axios.get(`${API_URL}/gigs`, {
+        const response = await api.get("/gigs", {
           params: {
             page: currentPage,
             pageSize: pageSize,
@@ -102,6 +103,15 @@ export default function Gigs() {
     fetchPosts();
   }, [currentPage]);
 
+  const handleCreateClick = () => {
+    if (!isLoggedIn) {
+      message.info("Please log in to post a gig.");
+      navigate("/login");
+      return;
+    }
+    setIsModalOpen(true);
+  };
+
   const handleSubmit = async () => {
     if (
       !name.trim() ||
@@ -115,7 +125,7 @@ export default function Gigs() {
     }
 
     try {
-      const response = await axios.post(`${API_URL}/gigs`, {
+      const response = await api.post("/gigs", {
         name,
         subject,
         location,
@@ -153,10 +163,7 @@ export default function Gigs() {
     }
 
     try {
-      const response = await axios.post(`${API_URL}/save_gig`, {
-        userId,
-        gigId,
-      });
+      const response = await api.post("/save_gig", { gigId });
       if (response.data.message.includes("added")) {
         setBookmarkedPosts((prev) => ({ ...prev, [gigId]: true }));
       } else if (response.data.message.includes("removed")) {
@@ -216,7 +223,7 @@ export default function Gigs() {
               <Button
                 type="primary"
                 icon={<PlusOutlined />}
-                onClick={() => setIsModalOpen(true)}
+                onClick={handleCreateClick}
                 className="!h-12 !rounded-md !bg-teal-500 !px-5 !font-black !text-slate-950 hover:!bg-teal-400"
               >
                 Create post

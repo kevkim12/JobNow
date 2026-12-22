@@ -4,10 +4,9 @@ import {
   UsergroupAddOutlined,
 } from "@ant-design/icons";
 import { Button, Form, Input } from "antd";
-import axios from "axios";
 import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import API_URL from "../config";
+import api from "../api";
 import { useAuth } from "./AuthContext";
 import BrandLogo from "./layout/BrandLogo";
 import Footer from "./layout/Footer";
@@ -25,11 +24,11 @@ export default function Login() {
     const { email, password } = values;
 
     try {
-      const response = await axios.post(`${API_URL}/login`, {
+      const response = await api.post("/login", {
         email,
         password,
       });
-      login(response.data.user_id);
+      login(response.data.token);
       navigate("/");
     } catch (error) {
       const errorMessage = error.response
@@ -48,22 +47,22 @@ export default function Login() {
           <img
             src="/home-background.png"
             alt=""
-            className="absolute inset-0 h-full w-full object-cover opacity-65"
+            className="absolute inset-0 object-cover w-full h-full opacity-65"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/65 to-slate-950/15" />
           <div className="absolute inset-x-0 bottom-0 p-10 text-white">
-            <p className="eyebrow text-teal-300">Welcome back</p>
+            <p className="text-teal-300 eyebrow">Welcome back</p>
             <h1 className="mt-4 text-4xl font-black leading-tight">
               Pick up where your search left off.
             </h1>
-            <p className="mt-4 max-w-md leading-7 text-slate-200">
+            <p className="max-w-md mt-4 leading-7 text-slate-200">
               Sign in to save gigs, revisit matches, and keep your work search
               organized.
             </p>
           </div>
         </section>
 
-        <section className="surface-card mx-auto w-full max-w-md p-6 sm:p-8">
+        <section className="w-full max-w-md p-6 mx-auto surface-card sm:p-8">
           <BrandLogo showTagline />
           <div className="mt-8">
             <p className="eyebrow">Login</p>
@@ -125,7 +124,7 @@ export default function Login() {
                 Login
               </Button>
             </Form.Item>
-            <div className="rounded-md bg-slate-50 p-3 text-center text-sm font-semibold text-slate-600">
+            <div className="p-3 text-sm font-semibold text-center rounded-md bg-slate-50 text-slate-600">
               <span>Don&apos;t have an account? </span>
               <NavLink to="/signup" className="font-black text-teal-700">
                 Sign up

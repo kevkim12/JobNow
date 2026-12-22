@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import { SESSION_EXPIRED_EVENT, TOKEN_KEY } from "../api";
 
 const AuthContext = createContext();
 
@@ -7,35 +8,27 @@ export function useAuth() {
 }
 
 export const AuthProvider = ({ children }) => {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [userId, setUserId] = useState(null);
+  const [isLoggedIn, setIsLoggedIn] = useState(() =>
+    Boolean(window.localStorage.getItem(TOKEN_KEY))
+  );
 
-  useEffect(() => {
-    const storedLoginStatus =
-      window.localStorage.getItem("isLoggedIn") === "true";
-    const storedUserId = window.localStorage.getItem("userId");
-    setIsLoggedIn(storedLoginStatus);
-    setUserId(storedUserId);
-  }, []);
-
-  useEffect(() => {}, [userId]);
-
-  const login = (id) => {
-    window.localStorage.setItem("isLoggedIn", "true");
-    window.localStorage.setItem("userId", id);
+  const login = (token) => {
+    window.localStorage.setItem(TOKEN_KEY, token);
     setIsLoggedIn(true);
-    setUserId(id);
   };
 
   const logout = () => {
-    window.localStorage.setItem("isLoggedIn", "false");
-    window.localStorage.removeItem("userId");
+    window.localStorage.removeItem(TOKEN_KEY);
     setIsLoggedIn(false);
-    setUserId(null);
   };
 
+  useEffect(() => {
+    window.addEventListener(SESSION_EXPIRED_EVENT, logout);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, logout);
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ isLoggedIn, userId, login, logout }}>
+    <AuthContext.Provider value={{ isLoggedIn, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

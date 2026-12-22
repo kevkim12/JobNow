@@ -6,10 +6,9 @@ import {
   UserOutlined,
 } from "@ant-design/icons";
 import { Button, Form, Input } from "antd";
-import axios from "axios";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import API_URL from "../config";
+import api from "../api";
 import {
   validateEmail,
   validateName,
@@ -29,7 +28,7 @@ export default function Signup() {
     const { name, email, password } = values;
 
     try {
-      const response = await axios.post(`${API_URL}/signup`, {
+      const response = await api.post("/signup", {
         name,
         email,
         password,

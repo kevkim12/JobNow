@@ -74,8 +74,14 @@ JobNow is a work marketplace for people who want to move quickly between flexibl
 2. Create a `.env` file:
 
    ```env
-   FLASK_SECRET_KEY=supersecretkey
+   FLASK_SECRET_KEY=replace-with-a-long-random-value
    DATABASE_URL=sqlite:///database.db
+   ```
+
+   `FLASK_SECRET_KEY` signs login tokens, and the server will not start without it. Generate one with:
+
+   ```bash
+   python3 -c "import secrets; print(secrets.token_hex(32))"
    ```
 
 3. Create and activate a virtual environment.
@@ -100,7 +106,7 @@ JobNow is a work marketplace for people who want to move quickly between flexibl
    pip install -r requirements.txt
    ```
 
-5. Initialize the database:
+5. Optional: reset the database. The server creates any missing tables on startup, so this is only needed to delete all existing data.
 
    ```bash
    python init.py
