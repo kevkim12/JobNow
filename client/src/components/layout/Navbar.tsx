@@ -8,11 +8,13 @@ import {
 import { useEffect, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthContext";
+import { useNotifications } from "../NotificationsContext";
 import { useTheme } from "../ThemeContext";
 import BrandLogo from "./BrandLogo";
+import NotificationBell from "./NotificationBell";
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `rounded-md px-3 py-2 text-sm font-bold transition ${
+  `whitespace-nowrap rounded-md px-3 py-2 text-sm font-bold transition lg:px-2 ${
     isActive
       ? "bg-slate-950 text-white shadow-sm dark:bg-slate-100 dark:text-slate-900"
       : "text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
@@ -24,6 +26,7 @@ const mainButton =
 export default function Navbar() {
   const { isLoggedIn, user, logout } = useAuth();
   const { theme, toggle } = useTheme();
+  const { unread_messages } = useNotifications();
   const themeLabel = theme === "dark" ? "Use light mode" : "Use dark mode";
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
@@ -39,6 +42,10 @@ export default function Navbar() {
       ? [
           ["/my-gigs", "My gigs"],
           ["/saved", "Saved"],
+          [
+            "/messages",
+            unread_messages ? `Messages (${unread_messages})` : "Messages",
+          ],
         ]
       : []),
   ];
@@ -51,9 +58,9 @@ export default function Navbar() {
           to="/"
           className="w-fit rounded-md focus:outline-none focus:ring-4 focus:ring-teal-100"
         >
-          <BrandLogo showTagline />
+          <BrandLogo />
         </NavLink>
-        <div className="order-none ml-auto flex items-center gap-2 md:order-last md:ml-0">
+        <div className="order-none ml-auto flex items-center gap-2 lg:order-last lg:ml-0">
           {user && (
             <NavLink
               to="/profile"
@@ -64,6 +71,7 @@ export default function Navbar() {
               <span className="max-w-24 truncate sm:max-w-40">{user.name}</span>
             </NavLink>
           )}
+          {isLoggedIn && <NotificationBell />}
           <button
             type="button"
             className="icon-button"
@@ -75,7 +83,7 @@ export default function Navbar() {
           </button>
         <button
           type="button"
-          className="icon-button md:hidden"
+          className="icon-button lg:hidden"
           aria-label="Menu"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
@@ -86,17 +94,20 @@ export default function Navbar() {
         <div
           className={`${
             open ? "flex" : "hidden"
-          } w-full flex-col gap-1 md:flex md:w-auto md:flex-row md:items-center`}
+          } w-full flex-col gap-1 lg:flex lg:w-auto lg:flex-row lg:items-center`}
         >
           {links.map(([to, label]) => (
-            <NavLink key={to} to={to} end={to === "/"} className={navLinkClass}>
+            <NavLink key={to} to={to} end={to === "/"} className={(state) =>
+                `${navLinkClass(state)} ${to === "/" ? "lg:hidden" : ""}`
+              }
+            >
               {label}
             </NavLink>
           ))}
           {isLoggedIn ? (
             <button
               type="button"
-              className={`${mainButton} md:ml-2`}
+              className={`${mainButton} lg:ml-2`}
               onClick={() => {
                 logout();
                 navigate("/login");
@@ -105,7 +116,7 @@ export default function Navbar() {
               Log out
             </button>
           ) : (
-            <NavLink to="/login" className={`${mainButton} md:ml-2`}>
+            <NavLink to="/login" className={`${mainButton} lg:ml-2`}>
               Log in
             </NavLink>
           )}

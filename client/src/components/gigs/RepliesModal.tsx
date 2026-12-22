@@ -1,5 +1,6 @@
 import { Modal } from "antd";
 import { useEffect, useState } from "react";
+import { NavLink } from "react-router-dom";
 import api from "../../api";
 import { errorText } from "../../constants";
 import type { Gig, Reply } from "../../types";
@@ -54,6 +55,14 @@ export default function RepliesModal({
               <p className="mt-2 whitespace-pre-line break-words text-slate-700 dark:text-slate-300">
                 {reply.message}
               </p>
+            )}
+            {reply.conversation_id && (
+              <NavLink
+                to={`/messages/${reply.conversation_id}`}
+                className="small-action mt-2"
+              >
+                Message
+              </NavLink>
             )}
           </li>
         ))}

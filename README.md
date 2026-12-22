@@ -27,6 +27,8 @@ JobNow is a work marketplace for people who want to move quickly between flexibl
 - Post, edit, delete and mark gigs as filled; only the poster can change a gig.
 - "I'm interested" replies, which share your name and email with the poster.
 - Saved gigs and saved jobs.
+- Messages between posters and the people who reply, with in-app notifications.
+- Ratings and reviews between a poster and the person they hired.
 - Job search through the JSearch API, called by the server so the key stays private.
 - Accounts with a profile page, password change and password reset by email.
 

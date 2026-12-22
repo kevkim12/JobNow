@@ -10,6 +10,7 @@ from db import close_db
 from gigs import gigs
 from jobs import jobs
 from schema import init_db
+from social import social
 
 load_dotenv()
 
@@ -42,7 +43,7 @@ def create_app():
 
     init_db(database_url)
     app.teardown_appcontext(close_db)
-    for blueprint in (accounts, gigs, jobs):
+    for blueprint in (accounts, gigs, jobs, social):
         app.register_blueprint(blueprint)
     return app
 

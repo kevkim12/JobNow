@@ -1,4 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render as renderPlain, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import GigCard from "../components/GigCard";
 import type { Gig } from "../types";
@@ -13,10 +15,17 @@ const gig: Gig = {
   owned: false,
   saved: false,
   interested: false,
+  poster_id: 2,
+  poster_rating: null,
+  poster_reviews: 0,
+  conversation_id: null,
   subject: "Move a sofa",
   price: 40,
   status: "open",
 };
+
+const render = (element: ReactElement) =>
+  renderPlain(element, { wrapper: MemoryRouter });
 
 describe("GigCard", () => {
   it("shows the gig with a formatted price", () => {

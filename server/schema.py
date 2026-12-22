@@ -78,6 +78,68 @@ MIGRATIONS = [
     CREATE INDEX idx_gigs_owner ON gigs(user_id);
     CREATE INDEX idx_interests_gig ON interests(gig_id);
     """,
+    # 3: messaging, notifications and reviews.
+    """
+    ALTER TABLE gigs
+        ADD COLUMN hired_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL;
+
+    -- One thread between a gig's poster and one person who replied to it.
+    CREATE TABLE conversations (
+        id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        gig_id INTEGER NOT NULL REFERENCES gigs(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        UNIQUE (gig_id, user_id)
+    );
+
+    CREATE TABLE messages (
+        id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        conversation_id INTEGER NOT NULL
+            REFERENCES conversations(id) ON DELETE CASCADE,
+        sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        body TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        read_at TIMESTAMPTZ
+    );
+
+    CREATE TABLE notifications (
+        id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        actor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL
+            CHECK (kind IN ('interest', 'message', 'hired', 'review')),
+        conversation_id INTEGER REFERENCES conversations(id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        read_at TIMESTAMPTZ
+    );
+
+    -- A review outlives its gig, so deleting a gig cannot erase a bad one.
+    CREATE TABLE reviews (
+        id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        gig_id INTEGER REFERENCES gigs(id) ON DELETE SET NULL,
+        gig_subject TEXT NOT NULL,
+        reviewer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        reviewee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        rating SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+        comment TEXT NOT NULL DEFAULT '',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        UNIQUE (gig_id, reviewer_id, reviewee_id)
+    );
+
+    CREATE INDEX idx_conversations_user ON conversations(user_id);
+    CREATE INDEX idx_messages_conversation ON messages(conversation_id, id);
+    CREATE INDEX idx_notifications_user ON notifications(user_id, created_at);
+    CREATE INDEX idx_reviews_reviewee ON reviews(reviewee_id);
+
+    -- Replies made before messaging existed become conversations.
+    INSERT INTO conversations (gig_id, user_id, created_at)
+        SELECT gig_id, user_id, created_at FROM interests;
+    INSERT INTO messages (conversation_id, sender_id, body, created_at)
+        SELECT c.id, i.user_id, i.message, i.created_at
+        FROM interests i
+        JOIN conversations c ON c.gig_id = i.gig_id AND c.user_id = i.user_id
+        WHERE i.message <> '';
+    """,
 ]
 
 

@@ -13,7 +13,7 @@ load_dotenv()
 def create_db():
     url = os.environ["DATABASE_URL"]
     with psycopg.connect(url) as conn:
-        conn.execute("DROP TABLE IF EXISTS schema_migrations, saved_jobs, interests, saved_gigs, gigs, users")
+        conn.execute("DROP TABLE IF EXISTS schema_migrations, reviews, notifications, messages, conversations, saved_jobs, interests, saved_gigs, gigs, users")
     init_db(url)
 
 

@@ -6,6 +6,7 @@ import { PAGE_SIZE, errorText } from "../../constants";
 import { useAuth } from "../AuthContext";
 import GigCard from "../GigCard";
 import { EmptyState } from "../layout/Page";
+import FillModal from "./FillModal";
 import GigFormModal from "./GigFormModal";
 import InterestModal from "./InterestModal";
 import RepliesModal from "./RepliesModal";
@@ -26,6 +27,7 @@ export default function GigList({
   const [editing, setEditing] = useState<Gig | null>(null);
   const [interest, setInterest] = useState<Gig | null>(null);
   const [replies, setReplies] = useState<Gig | null>(null);
+  const [filling, setFilling] = useState<Gig | null>(null);
 
   const run = async (
     request: () => Promise<unknown>,
@@ -84,13 +86,12 @@ export default function GigList({
                 }
                 onEdit={setEditing}
                 onToggleStatus={() =>
-                  run(
-                    () =>
-                      api.patch(`/gigs/${gig.id}`, {
-                        status: gig.status === "open" ? "filled" : "open",
-                      }),
-                    "Could not update the gig."
-                  )
+                  gig.status === "open"
+                    ? setFilling(gig)
+                    : run(
+                        () => api.patch(`/gigs/${gig.id}`, { status: "open" }),
+                        "Could not update the gig."
+                      )
                 }
                 onDelete={() =>
                   run(() => api.delete(`/gigs/${gig.id}`), "Could not delete the gig.")
@@ -122,6 +123,20 @@ export default function GigList({
         gig={interest}
         onClose={() => setInterest(null)}
         onSent={list.reload}
+      />
+      <FillModal
+        gig={filling}
+        onClose={() => setFilling(null)}
+        onFill={(gig, hired) =>
+          run(
+            () =>
+              api.patch(`/gigs/${gig.id}`, {
+                status: "filled",
+                hired_user_id: hired,
+              }),
+            "Could not update the gig."
+          )
+        }
       />
       <RepliesModal gig={replies} onClose={() => setReplies(null)} />
     </>

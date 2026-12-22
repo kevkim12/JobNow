@@ -6,6 +6,7 @@ from auth import current_user, login_required
 from db import get_db
 from ratelimit import limit
 from schema import CATEGORIES
+from social import notify, open_conversation, add_message
 from validation import fail, json_body, text
 
 gigs = Blueprint("gigs", __name__)
@@ -26,7 +27,14 @@ SELECT = """
                    WHERE s.gig_id = g.id AND s.user_id = %(viewer)s) AS saved,
            EXISTS (SELECT 1 FROM interests i
                    WHERE i.gig_id = g.id AND i.user_id = %(viewer)s) AS interested,
-           (SELECT COUNT(*) FROM interests i WHERE i.gig_id = g.id) AS interest_count
+           (SELECT COUNT(*) FROM interests i WHERE i.gig_id = g.id) AS interest_count,
+           g.user_id AS poster_id, g.hired_user_id,
+           (SELECT ROUND(AVG(r.rating), 1) FROM reviews r
+             WHERE r.reviewee_id = g.user_id) AS poster_rating,
+           (SELECT COUNT(*) FROM reviews r
+             WHERE r.reviewee_id = g.user_id) AS poster_reviews,
+           (SELECT c.id FROM conversations c
+             WHERE c.gig_id = g.id AND c.user_id = %(viewer)s) AS conversation_id
     FROM gigs g LEFT JOIN users u ON u.id = g.user_id
 """
 
@@ -35,8 +43,11 @@ def serialize(row):
     gig = dict(row)
     gig["price"] = None if gig["price"] is None else float(gig["price"])
     gig["created_at"] = gig["created_at"].isoformat()
+    if gig["poster_rating"] is not None:
+        gig["poster_rating"] = float(gig["poster_rating"])
     if not gig["owned"]:
-        del gig["interest_count"]  # only the poster sees how many replied
+        # Only the poster sees how many replied and who was hired.
+        del gig["interest_count"], gig["hired_user_id"]
     return gig
 
 
@@ -195,6 +206,22 @@ def update_gig(gig_id):
     if status not in ("open", "filled"):
         fail("Status must be open or filled.")
     db = get_db()
+    hired = gig["hired_user_id"] if status == "filled" else None
+    if status == "filled" and data.get("hired_user_id") is not None:
+        hired = data["hired_user_id"]
+        conversation = None
+        if type(hired) is int and 0 < hired < 2**31:
+            conversation = db.execute(
+                "SELECT id FROM conversations WHERE gig_id = %s AND user_id = %s",
+                (gig_id, hired),
+            ).fetchone()
+        if not conversation:
+            fail("You can only hire someone who replied to this gig.")
+        if hired != gig["hired_user_id"]:
+            notify(hired, g.user["id"], "hired", conversation["id"])
+    db.execute(
+        "UPDATE gigs SET hired_user_id = %s WHERE id = %s", (hired, gig_id)
+    )
     db.execute(
         "UPDATE gigs SET subject = %(subject)s, location = %(location)s, "
         "description = %(description)s, price = %(price)s, category = %(category)s, "
@@ -248,10 +275,17 @@ def set_interest(gig_id):
     else:
         if gig["owned"]:
             fail("This is your own gig.")
+        if gig["poster_id"] is None:
+            fail("This gig has no poster to contact.")
         if gig["status"] != "open":
             fail("This gig has been filled.")
         limit("interest", 30, 3600, g.user["id"])
         message = text(json_body(), "message", "Message", 500, required=False)
+        conversation_id = open_conversation(gig_id, g.user["id"])
+        if not gig["interested"]:
+            notify(gig["poster_id"], g.user["id"], "interest", conversation_id)
+            if message:
+                add_message(conversation_id, g.user["id"], message)
         db.execute(
             "INSERT INTO interests (user_id, gig_id, message) VALUES (%s, %s, %s) "
             "ON CONFLICT (user_id, gig_id) DO UPDATE SET message = EXCLUDED.message",
@@ -266,8 +300,11 @@ def set_interest(gig_id):
 def list_interests(gig_id):
     require_owner(gig_id)
     rows = get_db().execute(
-        "SELECT u.name, u.email, i.message, i.created_at FROM interests i "
-        "JOIN users u ON u.id = i.user_id WHERE i.gig_id = %s ORDER BY i.created_at",
+        "SELECT u.id AS user_id, u.name, u.email, i.message, i.created_at, "
+        "c.id AS conversation_id FROM interests i "
+        "JOIN users u ON u.id = i.user_id "
+        "LEFT JOIN conversations c ON c.gig_id = i.gig_id AND c.user_id = i.user_id "
+        "WHERE i.gig_id = %s ORDER BY i.created_at",
         (gig_id,),
     ).fetchall()
     return jsonify(

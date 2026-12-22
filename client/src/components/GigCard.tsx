@@ -6,7 +6,9 @@ import {
   UserOutlined,
 } from "@ant-design/icons";
 import { Popconfirm } from "antd";
+import { NavLink } from "react-router-dom";
 import type { Gig } from "../types";
+import Stars from "./Stars";
 
 function getInitials(name = "") {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -106,8 +108,18 @@ export default function GigCard({
 
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-slate-500 dark:text-slate-400">
           <span>
-            <UserOutlined /> {name}
+            <UserOutlined />{" "}
+            {gig.poster_id ? (
+              <NavLink to={`/users/${gig.poster_id}`} className="hover:underline">
+                {name}
+              </NavLink>
+            ) : (
+              name
+            )}
           </span>
+          {gig.poster_rating !== null && (
+            <Stars rating={gig.poster_rating} count={gig.poster_reviews} />
+          )}
           <span>
             <EnvironmentOutlined /> {gig.location}
           </span>
@@ -162,6 +174,14 @@ export default function GigCard({
               <span className="tag bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200">
                 Interest sent
               </span>
+              {gig.conversation_id && (
+                <NavLink
+                  to={`/messages/${gig.conversation_id}`}
+                  className="small-action"
+                >
+                  Message
+                </NavLink>
+              )}
               <button
                 type="button"
                 className="small-action"
@@ -171,7 +191,8 @@ export default function GigCard({
               </button>
             </>
           ) : (
-            !filled && (
+            !filled &&
+            gig.poster_id !== null && (
               <button
                 type="button"
                 className="small-action small-action-main"

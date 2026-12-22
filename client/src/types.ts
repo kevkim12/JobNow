@@ -20,8 +20,14 @@ export interface Gig {
   owned: boolean;
   saved: boolean;
   interested: boolean;
-  /** Only sent to the person who posted the gig. */
+  poster_id: number | null;
+  poster_rating: number | null;
+  poster_reviews: number;
+  /** The viewer's message thread about this gig, if they replied. */
+  conversation_id: number | null;
+  /** The next two are only sent to the person who posted the gig. */
   interest_count?: number;
+  hired_user_id?: number | null;
 }
 
 export interface GigPage {
@@ -32,6 +38,8 @@ export interface GigPage {
 }
 
 export interface Reply {
+  user_id: number;
+  conversation_id: number | null;
   name: string;
   email: string;
   message: string;
@@ -48,4 +56,61 @@ export interface Job {
   job_city: string | null;
   job_state: string | null;
   job_country: string | null;
+}
+
+export interface Conversation {
+  id: number;
+  gig_id: number;
+  gig_subject: string;
+  gig_status: GigStatus;
+  other_id: number;
+  other_name: string;
+  last_message: string | null;
+  updated_at: string;
+  unread: number;
+}
+
+export interface Message {
+  id: number;
+  mine: boolean;
+  body: string;
+  created_at: string;
+}
+
+export interface Thread extends Conversation {
+  can_review: boolean;
+  messages: Message[];
+}
+
+export interface Notification {
+  id: number;
+  kind: "interest" | "message" | "hired" | "review";
+  conversation_id: number | null;
+  created_at: string;
+  read: boolean;
+  actor_name: string;
+  gig_subject: string | null;
+}
+
+export interface Notifications {
+  items: Notification[];
+  unread: number;
+  unread_messages: number;
+}
+
+export interface Review {
+  id: number;
+  rating: number;
+  comment: string;
+  gig_subject: string;
+  reviewer_name: string;
+  created_at: string;
+}
+
+export interface Profile {
+  id: number;
+  name: string;
+  rating: number | null;
+  review_count: number;
+  reviews: Review[];
 }

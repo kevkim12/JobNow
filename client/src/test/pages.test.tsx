@@ -22,6 +22,10 @@ const gig: Gig = {
   owned: false,
   saved: false,
   interested: false,
+  poster_id: 2,
+  poster_rating: null,
+  poster_reviews: 0,
+  conversation_id: null,
 };
 
 const listOf = (items: Gig[], total = items.length) => ({

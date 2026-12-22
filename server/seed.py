@@ -35,6 +35,66 @@ GIGS = [
 ]
 
 
+def _thread(conn, gig_id, replier, lines):
+    """Create a conversation once, with alternating (sender, text) lines."""
+    created = conn.execute(
+        "INSERT INTO conversations (gig_id, user_id) VALUES (%s, %s) "
+        "ON CONFLICT DO NOTHING RETURNING id",
+        (gig_id, replier),
+    ).fetchone()
+    if not created:
+        return None
+    for sender, body in lines:
+        conn.execute(
+            "INSERT INTO messages (conversation_id, sender_id, body) VALUES (%s, %s, %s)",
+            (created[0], sender, body),
+        )
+    return created[0]
+
+
+def _gig_id(conn, subject, owner):
+    row = conn.execute(
+        "SELECT id FROM gigs WHERE subject = %s AND user_id = %s", (subject, owner)
+    ).fetchone()
+    return row and row[0]
+
+
+def _seed_threads(conn, demo, neighbor):
+    # An open gig with an unread reply for the demo user.
+    sofa = _gig_id(conn, GIGS[0][0], demo)
+    if sofa:
+        conversation = _thread(
+            conn, sofa, neighbor, [(neighbor, "I am free on Saturday.")]
+        )
+        if conversation:
+            conn.execute(
+                "INSERT INTO notifications (user_id, actor_id, kind, conversation_id) "
+                "VALUES (%s, %s, 'interest', %s)",
+                (demo, neighbor, conversation),
+            )
+
+    # A finished gig the demo user was hired for, reviewed by its poster.
+    subject = GIGS[5][0]
+    done = _gig_id(conn, subject, neighbor)
+    if done:
+        conversation = _thread(
+            conn,
+            done,
+            demo,
+            [(demo, "I can assemble these on Sunday."), (neighbor, "Perfect, see you then.")],
+        )
+        if conversation:
+            conn.execute(
+                "UPDATE gigs SET status = 'filled', hired_user_id = %s WHERE id = %s",
+                (demo, done),
+            )
+            conn.execute(
+                "INSERT INTO reviews (gig_id, gig_subject, reviewer_id, reviewee_id, "
+                "rating, comment) VALUES (%s, %s, %s, %s, 5, %s) ON CONFLICT DO NOTHING",
+                (done, subject, neighbor, demo, "On time and careful."),
+            )
+
+
 def seed(url):
     if urlsplit(url).hostname not in LOCAL_HOSTS:
         raise SystemExit("Refusing to add demo data to a non-local database.")
@@ -66,7 +126,7 @@ def seed(url):
                 "(SELECT 1 FROM gigs WHERE subject = %s AND description = %s)",
                 (owner, subject, location, description, price, category, subject, description),
             ).rowcount
-        # So the Saved and Replies views have something to show.
+        # So the Saved, Messages and profile views have something to show.
         conn.execute(
             "INSERT INTO saved_gigs (user_id, gig_id) "
             "SELECT %s, id FROM gigs WHERE subject IN (%s, %s) ON CONFLICT DO NOTHING",
@@ -78,6 +138,7 @@ def seed(url):
             "WHERE subject = %s AND user_id = %s ON CONFLICT DO NOTHING",
             (neighbor, GIGS[0][0], demo),
         )
+        _seed_threads(conn, demo, neighbor)
     print(f"Added {added} gigs. Demo logins are in seed.py.")
 
 
