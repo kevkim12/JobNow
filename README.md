@@ -67,6 +67,14 @@ JobNow is a work marketplace for people who want to move quickly between flexibl
 
 3. Open http://localhost:8080. The API runs on port 5000. If a port is taken, set `CLIENT_PORT` or `SERVER_PORT` in `.env`.
 
+To add demo gigs and a demo account (listed in `server/seed.py`):
+
+```bash
+docker compose exec -T server python - < server/seed.py
+```
+
+For a server running outside Docker, run `python seed.py` in `server/`.
+
 The database is kept in a Docker volume. `docker compose down -v` deletes it.
 
 ## Tests
