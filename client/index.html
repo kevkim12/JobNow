@@ -5,9 +5,19 @@
     <link rel="icon" type="image/svg+xml" href="/jobnow-mark.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>JobNow</title>
+    <script>
+      // Applies the theme before the first paint. See ThemeContext.tsx.
+      (function () {
+        var saved = localStorage.getItem("theme");
+        var dark = saved
+          ? saved === "dark"
+          : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark", dark);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -12,7 +12,7 @@ JobNow is a work marketplace for people who want to move quickly between flexibl
 - Tailwind CSS
 - Ant Design
 - Axios
-- JavaScript
+- TypeScript
 - Python
 - Flask
 - Flask-Cors
