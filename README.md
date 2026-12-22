@@ -138,10 +138,10 @@ JobNow is a work marketplace for people who want to move quickly between flexibl
    npm install
    ```
 
-4. If you want the client to use your local Flask server, update `client/src/config.js`:
+4. To use your local Flask server, add this line to `client/.env`. Without it, the client calls the production server.
 
-   ```js
-   const API_URL = "http://localhost:5000";
+   ```env
+   VITE_API_URL=http://localhost:5000
    ```
 
 5. Start the Vite development server:
