@@ -7,7 +7,7 @@ import {
 } from "@ant-design/icons";
 import { Image, Popconfirm } from "antd";
 import { NavLink } from "react-router-dom";
-import { photoUrl } from "../constants";
+import { dayLabel, photoUrl } from "../constants";
 import type { Gig } from "../types";
 import Stars from "./Stars";
 
@@ -51,6 +51,7 @@ interface GigCardProps {
   onToggleStatus?: GigAction;
   onDelete?: GigAction;
   onShowReplies?: GigAction;
+  onReport?: GigAction;
 }
 
 export default function GigCard({
@@ -63,6 +64,7 @@ export default function GigCard({
   onToggleStatus,
   onDelete,
   onShowReplies,
+  onReport,
 }: GigCardProps) {
   const name = gig.name || "JobNow member";
   const filled = gig.status === "filled";
@@ -81,6 +83,16 @@ export default function GigCard({
               </span>
               {filled && (
                 <span className="tag bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300">Filled</span>
+              )}
+              {gig.expired && !filled && (
+                <span className="tag bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                  Expired
+                </span>
+              )}
+              {gig.hire_status === "pending" && (
+                <span className="tag bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300">
+                  Waiting for their answer
+                </span>
               )}
               {gig.owned && (
                 <span className="tag bg-slate-950 text-white dark:bg-slate-100 dark:text-slate-900">Your gig</span>
@@ -132,6 +144,11 @@ export default function GigCard({
             </span>
           )}
         </p>
+        {gig.needed_date && (
+          <p className="mt-2 text-sm font-bold text-teal-700 dark:text-teal-300">
+            Needed by {dayLabel(gig.needed_date)}
+          </p>
+        )}
         <p className="mt-3 whitespace-pre-line break-words leading-7 text-slate-700 dark:text-slate-300">
           {gig.description}
         </p>
@@ -212,6 +229,7 @@ export default function GigCard({
             </>
           ) : (
             !filled &&
+            !gig.expired &&
             gig.poster_id !== null && (
               <button
                 type="button"
@@ -221,6 +239,15 @@ export default function GigCard({
                 I&apos;m interested
               </button>
             )
+          )}
+          {!gig.owned && isLoggedIn && onReport && (
+            <button
+              type="button"
+              className="ml-auto text-sm font-bold text-slate-500 underline dark:text-slate-400"
+              onClick={() => onReport(gig)}
+            >
+              Report
+            </button>
           )}
         </div>
       </div>

@@ -68,5 +68,16 @@ jobs:
         run: |
           curl --fail --retry 10 --retry-delay 2 --retry-all-errors http://localhost:5000/gigs
           curl --fail --retry 10 --retry-delay 2 --retry-all-errors http://localhost:8080/gigs
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Run the browser tests
+        working-directory: client
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run e2e
       - if: failure()
         run: docker compose logs

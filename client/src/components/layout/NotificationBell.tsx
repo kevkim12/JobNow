@@ -17,6 +17,8 @@ const describe = ({ kind, actor_name, gig_subject }: Notification) => {
     interest: `${actor_name} is interested in ${gig}`,
     message: `New message from ${actor_name} about ${gig}`,
     hired: `${actor_name} chose you for ${gig}`,
+    accepted: `${actor_name} accepted ${gig}`,
+    declined: `${actor_name} turned down ${gig}`,
     review: `${actor_name} left you a review for ${gig}`,
     match: `New gig matching your search: ${gig}`,
   }[kind];

@@ -4,6 +4,11 @@ export interface User {
   name: string;
   email: string;
   emailNotifications: boolean;
+  emailVerified: boolean;
+  isAdmin: boolean;
+  bio: string;
+  skills: string;
+  hasAvatar: boolean;
 }
 
 export type GigStatus = "open" | "filled";
@@ -22,6 +27,10 @@ export interface Gig {
   saved: boolean;
   interested: boolean;
   photos: number[];
+  needed_date: string | null;
+  expired: boolean;
+  /** Only sent to the person who posted the gig. */
+  hire_status?: "pending" | "accepted" | null;
   poster_id: number | null;
   poster_rating: number | null;
   poster_reviews: number;
@@ -45,6 +54,7 @@ export interface Reply {
   name: string;
   email: string;
   message: string;
+  offer: number | null;
   created_at: string;
 }
 
@@ -58,6 +68,30 @@ export interface Job {
   job_city: string | null;
   job_state: string | null;
   job_country: string | null;
+  job_description: string | null;
+  job_posted_at_datetime_utc: string | null;
+  job_min_salary: number | null;
+  job_max_salary: number | null;
+  job_salary_period: string | null;
+  job_is_remote: boolean;
+}
+
+export type ApplicationStatus =
+  | "saved"
+  | "applied"
+  | "interviewing"
+  | "offer"
+  | "rejected";
+
+export interface SavedJob extends Job {
+  status: ApplicationStatus;
+  notes: string;
+}
+
+export interface JobPage {
+  jobs: Job[];
+  page: number;
+  hasMore: boolean;
 }
 
 export interface Conversation {
@@ -82,11 +116,23 @@ export interface Message {
 export interface Thread extends Conversation {
   can_review: boolean;
   messages: Message[];
+  has_more: boolean;
+  offer: number | null;
+  hire_pending: boolean;
+  blocked: boolean;
+  blocked_by_me: boolean;
 }
 
 export interface Notification {
   id: number;
-  kind: "interest" | "message" | "hired" | "review" | "match";
+  kind:
+    | "interest"
+    | "message"
+    | "hired"
+    | "accepted"
+    | "declined"
+    | "review"
+    | "match";
   conversation_id: number | null;
   gig_id: number | null;
   created_at: string;
@@ -113,6 +159,11 @@ export interface Review {
 export interface Profile {
   id: number;
   name: string;
+  bio: string;
+  skills: string;
+  has_avatar: boolean;
+  completed: number;
+  blocked_by_me: boolean;
   rating: number | null;
   review_count: number;
   reviews: Review[];
@@ -122,4 +173,27 @@ export interface SavedSearch {
   id: number;
   name: string;
   filters: Record<string, string>;
+}
+
+export interface Activity {
+  conversation_id: number;
+  gig_id: number;
+  subject: string;
+  location: string;
+  price: number | null;
+  offer: number | null;
+  needed_date: string | null;
+  stage: "offered" | "hired" | "completed" | "waiting" | "closed";
+}
+
+export interface Report {
+  id: number;
+  reason: string;
+  created_at: string;
+  gig_id: number | null;
+  gig_subject: string | null;
+  gig_description: string | null;
+  user_id: number | null;
+  user_name: string | null;
+  reporter_name: string | null;
 }

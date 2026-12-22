@@ -1,10 +1,8 @@
-import { Spin } from "antd";
 import { NavLink, useSearchParams } from "react-router-dom";
 import useGigs from "../hooks/useGigs";
-import useSavedJobs from "../hooks/useSavedJobs";
 import { useAuth } from "./AuthContext";
 import GigList from "./gigs/GigList";
-import JobTile from "./JobTile";
+import JobTracker from "./jobs/JobTracker";
 import Page, { EmptyState, SignInPrompt } from "./layout/Page";
 
 function SavedGigs() {
@@ -20,30 +18,6 @@ function SavedGigs() {
         </EmptyState>
       }
     />
-  );
-}
-
-function SavedJobs() {
-  const { jobs, loading, toggle } = useSavedJobs(true);
-
-  if (loading) {
-    return <Spin className="block py-12 text-center" />;
-  }
-  if (jobs.length === 0) {
-    return (
-      <EmptyState title="No saved jobs yet.">
-        <NavLink to="/jobs" className="secondary-action mt-4">
-          Search jobs
-        </NavLink>
-      </EmptyState>
-    );
-  }
-  return (
-    <div className="grid gap-4">
-      {jobs.map((job) => (
-        <JobTile key={job.job_id} job={job} saved onToggleSaved={toggle} />
-      ))}
-    </div>
   );
 }
 
@@ -76,7 +50,7 @@ export default function Saved() {
               </button>
             ))}
           </div>
-          {tab === "gigs" ? <SavedGigs /> : <SavedJobs />}
+          {tab === "gigs" ? <SavedGigs /> : <JobTracker />}
         </>
       ) : (
         <SignInPrompt>

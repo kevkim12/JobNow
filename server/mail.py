@@ -39,6 +39,21 @@ def send_password_reset(to, link):
     )
 
 
+def send_verification(to, link):
+    send_later(
+        [
+            (
+                to,
+                "Confirm your JobNow email address",
+                f"Confirm this address to receive notifications:\n\n{link}\n\n"
+                "The link works for two days. If you did not sign up, ignore this.",
+            )
+        ]
+    )
+    if not os.getenv("SMTP_HOST") and current_app.config["MAIL_TO_LOG"]:
+        current_app.logger.warning("Verification link for %s: %s", to, link)
+
+
 def send_later(emails):
     """Send (to, subject, body) emails without making the request wait."""
     logger = current_app.logger

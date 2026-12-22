@@ -41,18 +41,20 @@ export default function Navbar() {
     ...(isLoggedIn
       ? [
           ["/my-gigs", "My gigs"],
+          ["/activity", "Activity"],
           ["/saved", "Saved"],
           [
             "/messages",
             unread_messages ? `Messages (${unread_messages})` : "Messages",
           ],
+          ...(user?.isAdmin ? [["/admin", "Admin"]] : []),
         ]
       : []),
   ];
 
   return (
     <header className="sticky top-0 z-1000 border-b border-slate-200/80 bg-white/95 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
-      <nav className="content-wrap flex min-h-20 flex-wrap items-center justify-between gap-3 py-3">
+      <nav className="content-wrap relative flex min-h-20 flex-wrap items-center justify-between gap-3 py-3">
         <NavLink
           aria-label="JobNow home"
           to="/"
@@ -94,11 +96,19 @@ export default function Navbar() {
         <div
           className={`${
             open ? "flex" : "hidden"
-          } w-full flex-col gap-1 lg:flex lg:w-auto lg:flex-row lg:items-center`}
+          } w-full flex-col gap-1 lg:flex lg:w-auto lg:flex-row lg:items-center ${
+            // With only a few links there is room to center them on the page,
+            // regardless of how wide the logo and buttons either side are.
+            isLoggedIn
+              ? ""
+              : "lg:absolute lg:left-1/2 lg:-translate-x-1/2 lg:gap-8"
+          }`}
         >
           {links.map(([to, label]) => (
             <NavLink key={to} to={to} end={to === "/"} className={(state) =>
-                `${navLinkClass(state)} ${to === "/" ? "lg:hidden" : ""}`
+                `${navLinkClass(state)} ${to === "/" ? "lg:hidden" : ""} ${
+                  isLoggedIn ? "" : "lg:!px-4"
+                }`
               }
             >
               {label}
@@ -116,7 +126,7 @@ export default function Navbar() {
               Log out
             </button>
           ) : (
-            <NavLink to="/login" className={`${mainButton} lg:ml-2`}>
+            <NavLink to="/login" className={`${mainButton} lg:!px-6`}>
               Log in
             </NavLink>
           )}

@@ -6,8 +6,10 @@ import {
   EnvironmentOutlined,
   ExportOutlined,
 } from "@ant-design/icons";
-import { useState } from "react";
+import { Modal } from "antd";
+import { useState, type ReactNode } from "react";
 import type { Job } from "../types";
+import { postedLabel, salaryLabel } from "./jobs/jobFormat";
 
 function formatJobType(jobType: string | null) {
   if (!jobType) {
@@ -25,12 +27,17 @@ export default function JobTile({
   job,
   saved,
   onToggleSaved,
+  children,
 }: {
   job: Job;
   saved?: boolean;
   onToggleSaved?: (job: Job) => void;
+  children?: ReactNode;
 }) {
   const [logoFailed, setLogoFailed] = useState(false);
+  const [open, setOpen] = useState(false);
+  const salary = salaryLabel(job);
+  const posted = postedLabel(job);
   const location = [job.job_city, job.job_state, job.job_country]
     .filter(Boolean)
     .join(", ");
@@ -100,9 +107,32 @@ export default function JobTile({
               <EnvironmentOutlined className="text-orange-600" />
               {location || "Location not listed"}
             </span>
+            {job.job_is_remote && <span className="tag bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200">Remote</span>}
+            {salary && <span className="tag bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300">{salary}</span>}
+            {posted && <span className="self-center">{posted}</span>}
+            {job.job_description && (
+              <button type="button" className="small-action" onClick={() => setOpen(true)}>
+                Details
+              </button>
+            )}
           </div>
         </div>
       </div>
+      {children}
+      <Modal
+        title={job.job_title || "Job details"}
+        open={open}
+        onCancel={() => setOpen(false)}
+        footer={null}
+        width={720}
+      >
+        <p className="font-bold">
+          {[job.employer_name, location, salary, posted].filter(Boolean).join(" · ")}
+        </p>
+        <p className="mt-3 max-h-[60vh] overflow-y-auto whitespace-pre-line break-words">
+          {job.job_description}
+        </p>
+      </Modal>
     </article>
   );
 }

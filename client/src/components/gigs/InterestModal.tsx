@@ -15,15 +15,19 @@ export default function InterestModal({
 }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [offer, setOffer] = useState("");
 
-  useEffect(() => setText(""), [gig]);
+  useEffect(() => {
+    setText("");
+    setOffer("");
+  }, [gig]);
 
   const send = async (event: FormEvent) => {
     event.preventDefault();
     if (!gig) return;
     setSending(true);
     try {
-      await api.put(`/gigs/${gig.id}/interest`, { message: text });
+      await api.put(`/gigs/${gig.id}/interest`, { message: text, offer });
       message.success("Sent. The poster can now contact you.");
       onSent();
       onClose();
@@ -45,6 +49,17 @@ export default function InterestModal({
         <p className="text-slate-600 dark:text-slate-300">
           The poster will see your name, email address and message.
         </p>
+        <label className="field-label">
+          Your price in $ (optional, if you want to suggest a different one)
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            className="field-input"
+            value={offer}
+            onChange={(event) => setOffer(event.target.value)}
+          />
+        </label>
         <label className="field-label">
           Message (optional)
           <textarea

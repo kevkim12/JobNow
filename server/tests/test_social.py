@@ -80,6 +80,9 @@ def test_both_sides_review_each_other_once(client, thread):
 
     client.patch("/gigs/1", json={"status": "filled", "hired_user_id": 2}, headers=owner)
     assert get(client, "/notifications", replier)["items"][0]["kind"] == "hired"
+    assert get(client, "/conversations/1", owner)["can_review"] is False
+    accepted = client.post("/conversations/1/hire", json={"accept": True}, headers=replier)
+    assert accepted.status_code == 204
     assert get(client, "/conversations/1", owner)["can_review"] is True
 
     assert client.post(url, json={"rating": 6}, headers=owner).status_code == 400
@@ -95,6 +98,7 @@ def test_both_sides_review_each_other_once(client, thread):
 def test_reviews_survive_deleting_the_gig(client, thread):
     owner, replier, _ = thread
     client.patch("/gigs/1", json={"status": "filled", "hired_user_id": 2}, headers=owner)
+    client.post("/conversations/1/hire", json={"accept": True}, headers=replier)
     client.post("/conversations/1/review", json={"rating": 1}, headers=replier)
     client.delete("/gigs/1", headers=owner)
     assert get(client, "/users/1")["review_count"] == 1
@@ -107,7 +111,7 @@ def test_earlier_replies_become_conversations(server):
     url = server.app.config["DATABASE_URL"]
     with psycopg.connect(url) as db:
         db.execute(
-            "DROP TABLE schema_migrations, saved_searches, gig_photos, reviews, notifications, messages, "
+            "DROP TABLE schema_migrations, reports, blocks, saved_job_searches, saved_searches, gig_photos, reviews, notifications, messages, "
             "conversations, saved_jobs, interests, saved_gigs, gigs, users"
         )
         db.execute(schema.MIGRATIONS[0])

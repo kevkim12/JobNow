@@ -60,7 +60,7 @@
   }
 
   .eyebrow {
-    @apply text-sm font-bold uppercase text-teal-600 dark:text-teal-400;
+    @apply text-sm font-bold uppercase text-teal-700 dark:text-teal-400;
   }
 
   .primary-action {

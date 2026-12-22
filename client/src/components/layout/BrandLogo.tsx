@@ -20,7 +20,7 @@ export default function BrandLogo({
             light ? "text-white" : "text-slate-950 dark:text-slate-100"
           }`}
         >
-          Job<span className="text-teal-500">Now</span>
+          Job<span className={light ? "text-teal-400" : "text-teal-700 dark:text-teal-400"}>Now</span>
         </div>
         {showTagline && (
           <div

@@ -1,5 +1,6 @@
 import threading
 
+import psycopg
 import pytest
 
 GIG = {"subject": "Move a sofa", "location": "L", "description": "D", "price": 60}
@@ -23,6 +24,8 @@ def people(server, client):
         return {"Authorization": f"Bearer {token}"}
 
     owner, replier = join("Tess"), join("Other")
+    with psycopg.connect(server.app.config["DATABASE_URL"]) as db:
+        db.execute("UPDATE users SET email_verified = TRUE")
     client.post("/gigs", json=GIG, headers=owner)
     return owner, replier
 

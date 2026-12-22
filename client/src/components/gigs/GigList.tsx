@@ -9,6 +9,7 @@ import { EmptyState } from "../layout/Page";
 import FillModal from "./FillModal";
 import GigFormModal from "./GigFormModal";
 import InterestModal from "./InterestModal";
+import ReportModal from "../ReportModal";
 import RepliesModal from "./RepliesModal";
 import type { GigList as GigListState } from "../../hooks/useGigs";
 import type { Gig } from "../../types";
@@ -28,6 +29,7 @@ export default function GigList({
   const [interest, setInterest] = useState<Gig | null>(null);
   const [replies, setReplies] = useState<Gig | null>(null);
   const [filling, setFilling] = useState<Gig | null>(null);
+  const [reporting, setReporting] = useState<Gig | null>(null);
 
   const run = async (
     request: () => Promise<unknown>,
@@ -97,6 +99,7 @@ export default function GigList({
                   run(() => api.delete(`/gigs/${gig.id}`), "Could not delete the gig.")
                 }
                 onShowReplies={setReplies}
+                onReport={setReporting}
               />
             ))}
           </div>
@@ -137,6 +140,10 @@ export default function GigList({
             "Could not update the gig."
           )
         }
+      />
+      <ReportModal
+        target={reporting && { kind: "gig", id: reporting.id }}
+        onClose={() => setReporting(null)}
       />
       <RepliesModal gig={replies} onClose={() => setReplies(null)} />
     </>

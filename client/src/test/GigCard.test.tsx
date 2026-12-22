@@ -16,6 +16,8 @@ const gig: Gig = {
   saved: false,
   interested: false,
   photos: [],
+  needed_date: null,
+  expired: false,
   poster_id: 2,
   poster_rating: null,
   poster_reviews: 0,

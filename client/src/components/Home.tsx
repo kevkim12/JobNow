@@ -5,6 +5,7 @@ import {
   SearchOutlined,
 } from "@ant-design/icons";
 import { NavLink } from "react-router-dom";
+import { useAuth } from "./AuthContext";
 import Footer from "./layout/Footer";
 
 const workPaths = [
@@ -45,6 +46,8 @@ const highlights = [
 ];
 
 export default function Home() {
+  const { isLoggedIn } = useAuth();
+
   return (
     <div className="page-shell">
       <section className="relative isolate min-h-[620px] overflow-hidden bg-slate-950">
@@ -160,8 +163,11 @@ export default function Home() {
               Start with the work that fits today.
             </h2>
           </div>
-          <NavLink to="/signup" className="primary-action bg-white text-slate-950 hover:bg-slate-100">
-            Create account
+          <NavLink
+            to={isLoggedIn ? "/my-gigs" : "/signup"}
+            className="primary-action bg-white text-slate-950 hover:bg-slate-100"
+          >
+            {isLoggedIn ? "Go to my gigs" : "Create account"}
             <ArrowRightOutlined />
           </NavLink>
         </div>

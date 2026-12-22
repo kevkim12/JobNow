@@ -169,6 +169,62 @@ MIGRATIONS = [
         ADD CONSTRAINT notifications_kind_check
             CHECK (kind IN ('interest', 'message', 'hired', 'review', 'match'));
     """,
+    # 6: application tracking and saved job searches.
+    """
+    ALTER TABLE saved_jobs
+        ADD COLUMN status TEXT NOT NULL DEFAULT 'saved'
+            CHECK (status IN
+                ('saved', 'applied', 'interviewing', 'offer', 'rejected')),
+        ADD COLUMN notes TEXT NOT NULL DEFAULT '';
+
+    CREATE TABLE saved_job_searches (
+        id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        filters JSONB NOT NULL
+    );
+    CREATE INDEX idx_saved_job_searches_user ON saved_job_searches(user_id);
+    """,
+    # 7: safety, verification, hire confirmation, dates, offers and profiles.
+    """
+    ALTER TABLE users
+        ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+        ADD COLUMN is_admin BOOLEAN NOT NULL DEFAULT FALSE,
+        ADD COLUMN bio TEXT NOT NULL DEFAULT '',
+        ADD COLUMN skills TEXT NOT NULL DEFAULT '',
+        ADD COLUMN avatar BYTEA;
+
+    ALTER TABLE gigs
+        ADD COLUMN needed_date DATE,
+        ADD COLUMN hire_status TEXT CHECK (hire_status IN ('pending', 'accepted'));
+    -- People hired before confirmation existed count as confirmed.
+    UPDATE gigs SET hire_status = 'accepted' WHERE hired_user_id IS NOT NULL;
+
+    ALTER TABLE interests ADD COLUMN offer NUMERIC(10, 2);
+
+    CREATE TABLE blocks (
+        blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        PRIMARY KEY (blocker_id, blocked_id)
+    );
+    CREATE INDEX idx_blocks_blocked ON blocks(blocked_id);
+
+    CREATE TABLE reports (
+        id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        reporter_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        gig_id INTEGER REFERENCES gigs(id) ON DELETE CASCADE,
+        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        reason TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        resolved_at TIMESTAMPTZ
+    );
+
+    ALTER TABLE notifications
+        DROP CONSTRAINT notifications_kind_check,
+        ADD CONSTRAINT notifications_kind_check CHECK (kind IN
+            ('interest', 'message', 'hired', 'accepted', 'declined',
+             'review', 'match'));
+    """,
 ]
 
 

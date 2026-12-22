@@ -9,6 +9,7 @@ export default function Stars({
 }) {
   return (
     <span
+      role="img"
       className="whitespace-nowrap"
       aria-label={`Rated ${rating} out of 5`}
     >

@@ -30,6 +30,11 @@ JobNow is a work marketplace for people who want to move quickly between flexibl
 - Messages between posters and the people who reply, with in-app notifications.
 - Ratings and reviews between a poster and the person they hired.
 - Optional email notifications for replies, messages and reviews.
+- Counteroffers, dates needed, and a hire that the chosen person accepts or declines.
+- Public profiles with a picture, bio and skills, and a page for your activity.
+- Blocking, reporting, account deletion and an administrator page.
+- Job search filters, saved and recent searches, and an application tracker.
+- Light and dark themes.
 - Up to three photos per gig, resized and stripped of location data.
 - Saved searches that notify you when a matching gig is posted.
 - Job search through the JSearch API, called by the server so the key stays private.
@@ -97,6 +102,26 @@ npm test
 ```
 
 GitHub Actions runs these tests, lints and builds the client, and checks the Docker setup on pull requests and on pushes to `main` and `dev`.
+
+## Browser tests
+
+With the Docker setup running:
+
+```bash
+cd client
+npx playwright install chromium   # once; or set PW_CHANNEL=chrome
+npm run e2e
+```
+
+They create temporary accounts and delete them again. Signups are limited to 10 an hour, so restart the server container if repeated runs are refused.
+
+## Administrators
+
+In `server/`, run `python make_admin.py you@example.com`. With Docker:
+
+```bash
+docker compose exec server python make_admin.py you@example.com
+```
 
 ## Setup Instructions
 

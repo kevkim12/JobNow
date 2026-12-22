@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import api, { SESSION_EXPIRED_EVENT, TOKEN_KEY } from "../api";
+import { clearJobHistory } from "../jobSearch";
 import type { User } from "../types";
 
 interface Auth {
@@ -40,6 +41,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = () => {
     window.localStorage.removeItem(TOKEN_KEY);
+    // The next person at this browser should not see these searches.
+    clearJobHistory();
     setUser(null);
     setIsLoggedIn(false);
   };

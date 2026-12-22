@@ -1,5 +1,6 @@
 import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
+import { clearJobHistory } from "../jobSearch";
 
 // Node 25+ defines its own localStorage, which hides the one from jsdom.
 Object.defineProperty(window, "localStorage", {
@@ -23,5 +24,6 @@ window.matchMedia = (query: string) => ({
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
+  clearJobHistory();
   vi.restoreAllMocks();
 });

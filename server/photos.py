@@ -21,7 +21,7 @@ MAX_SIDE = 1600
 FORMATS = ("JPEG", "PNG", "WEBP")
 
 
-def reencode(stream):
+def reencode(stream, side=MAX_SIDE):
     """Return a fresh, smaller JPEG of an uploaded image.
 
     Re-encoding discards anything that is not pixels, including the location
@@ -34,7 +34,7 @@ def reencode(stream):
             if image.width * image.height > MAX_PIXELS:
                 fail("That picture has too many pixels.")
             image = ImageOps.exif_transpose(image)
-            image.thumbnail((MAX_SIDE, MAX_SIDE))
+            image.thumbnail((side, side))
             if image.mode != "RGB":
                 # Flatten transparency onto white rather than black.
                 image = image.convert("RGBA")
@@ -95,9 +95,11 @@ def delete_photo(gig_id, photo_id):
 
 @photos.get("/photos/<int:photo_id>")
 def show_photo(photo_id):
-    row = get_db().execute(
-        "SELECT data FROM gig_photos WHERE id = %s", (photo_id,)
-    ).fetchone()
+    row = (
+        get_db()
+        .execute("SELECT data FROM gig_photos WHERE id = %s", (photo_id,))
+        .fetchone()
+    )
     if not row:
         fail("Photo not found.", 404)
     response = make_response(bytes(row["data"]))

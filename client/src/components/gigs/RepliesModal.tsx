@@ -51,6 +51,9 @@ export default function RepliesModal({
             <a className="text-teal-700 dark:text-teal-300" href={`mailto:${reply.email}`}>
               {reply.email}
             </a>
+            {reply.offer !== null && (
+              <p className="mt-1 font-bold">Offers ${reply.offer}</p>
+            )}
             {reply.message && (
               <p className="mt-2 whitespace-pre-line break-words text-slate-700 dark:text-slate-300">
                 {reply.message}

@@ -21,6 +21,7 @@ const EMPTY = {
   price: "",
   category: "Other",
   description: "",
+  needed_date: "",
 };
 
 type Field = keyof typeof EMPTY;
@@ -167,6 +168,15 @@ export default function GigFormModal({
             </select>
           </label>
         </div>
+        <label className="field-label">
+          Date needed (optional)
+          <input
+            type="date"
+            className="field-input"
+            {...bind("needed_date")}
+            required={false}
+          />
+        </label>
         <label className="field-label">
           Description
           <textarea

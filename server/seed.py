@@ -85,7 +85,8 @@ def _seed_threads(conn, demo, neighbor):
         )
         if conversation:
             conn.execute(
-                "UPDATE gigs SET status = 'filled', hired_user_id = %s WHERE id = %s",
+                "UPDATE gigs SET status = 'filled', hired_user_id = %s, "
+                "hire_status = 'accepted' WHERE id = %s",
                 (demo, done),
             )
             conn.execute(
@@ -106,6 +107,10 @@ def seed(url):
                 "INSERT INTO users (name, email, password) VALUES (%s, %s, %s) "
                 "ON CONFLICT DO NOTHING",
                 (name, email, generate_password_hash(DEMO_PASSWORD, method="pbkdf2:sha256")),
+            )
+            conn.execute(
+                "UPDATE users SET email_verified = TRUE, is_admin = %s WHERE email = %s",
+                (email == DEMO_USERS[0][1], email),
             )
             ids.append(
                 conn.execute("SELECT id FROM users WHERE email = %s", (email,)).fetchone()[0]

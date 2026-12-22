@@ -5,7 +5,7 @@ import { NavLink, useParams } from "react-router-dom";
 import api from "../api";
 import { dateTime, errorText } from "../constants";
 import usePolling from "../hooks/usePolling";
-import type { Conversation, Thread } from "../types";
+import type { Conversation, Message, Thread } from "../types";
 import { useAuth } from "./AuthContext";
 import Page, { EmptyState, SignInPrompt } from "./layout/Page";
 import { useNotifications } from "./NotificationsContext";
@@ -67,17 +67,48 @@ function ThreadView({ id, onChange }: { id: string; onChange: () => void }) {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
-  const count = thread?.messages.length;
+  const newest = thread?.messages[thread.messages.length - 1]?.id ?? 0;
+  const [older, setOlder] = useState<Message[]>([]);
+  const [moreOlder, setMoreOlder] = useState<boolean | null>(null);
+  // Refreshes only carry the latest page, so keep what has been seen.
+  const seen = useRef(new Map<number, Message>());
+  thread?.messages.forEach((item) => seen.current.set(item.id, item));
+  older.forEach((item) => seen.current.set(item.id, item));
+  const messages = [...seen.current.values()].sort((a, b) => a.id - b.id);
+  const hasMore = moreOlder ?? thread?.has_more ?? false;
+
+  const loadEarlier = async () => {
+    try {
+      const { data } = await api.get<{ messages: Message[]; has_more: boolean }>(
+        `/conversations/${id}/messages`,
+        { params: { before: messages[0].id } }
+      );
+      setOlder((current) => [...data.messages, ...current]);
+      setMoreOlder(data.has_more);
+    } catch (failure) {
+      toast.error(errorText(failure, "Could not load earlier messages."));
+    }
+  };
+
+  const answer = async (accept: boolean) => {
+    try {
+      await api.post(`/conversations/${id}/hire`, { accept });
+      toast.success(accept ? "Accepted." : "Declined.");
+    } catch (failure) {
+      toast.error(errorText(failure, "Could not send your answer."));
+    }
+    await reload();
+  };
 
   useEffect(() => setDraft(""), [id]);
 
   // Opening a thread marks it read, so refresh the badges and the list.
   useEffect(() => {
-    if (count === undefined) return;
+    if (!newest) return;
     const box = scroller.current;
     if (box) box.scrollTop = box.scrollHeight;
     onChange();
-  }, [id, count]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [id, newest]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const send = async (event: FormEvent) => {
     event.preventDefault();
@@ -109,19 +140,38 @@ function ThreadView({ id, onChange }: { id: string; onChange: () => void }) {
             {thread.other_name}
           </NavLink>
           <p className="truncate text-sm text-slate-500 dark:text-slate-400">
+            {thread.offer !== null && `Offered $${thread.offer} · `}
             {thread.gig_subject}
             {thread.gig_status === "filled" && " · Filled"}
           </p>
         </div>
       </header>
+      {thread.hire_pending && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-4 dark:border-slate-700">
+          <p className="mr-auto font-bold">
+            {thread.other_name} chose you for this gig.
+          </p>
+          <button type="button" className="small-action small-action-main" onClick={() => answer(true)}>
+            Accept
+          </button>
+          <button type="button" className="small-action" onClick={() => answer(false)}>
+            Decline
+          </button>
+        </div>
+      )}
       {thread.can_review && (
         <ReviewForm id={thread.id} name={thread.other_name} onDone={reload} />
       )}
       <div ref={scroller} role="log" className="flex h-96 flex-col gap-3 overflow-y-auto p-4">
-        {thread.messages.length === 0 && (
+        {hasMore && (
+          <button type="button" className="small-action self-center" onClick={loadEarlier}>
+            Load earlier messages
+          </button>
+        )}
+        {messages.length === 0 && (
           <p className="m-auto text-slate-500 dark:text-slate-400">No messages yet. Say hello.</p>
         )}
-        {thread.messages.map((item) => (
+        {messages.map((item) => (
           <div
             key={item.id}
             className={`max-w-[80%] rounded-lg px-3 py-2 ${
@@ -135,6 +185,13 @@ function ThreadView({ id, onChange }: { id: string; onChange: () => void }) {
           </div>
         ))}
       </div>
+      {thread.blocked ? (
+        <p className="border-t border-slate-200 p-4 text-center font-bold dark:border-slate-700">
+          {thread.blocked_by_me
+            ? "You blocked this member. Unblock them on their profile to reply."
+            : "You cannot message this member."}
+        </p>
+      ) : (
       <form onSubmit={send} className="flex gap-2 border-t border-slate-200 p-3 dark:border-slate-700">
         <input
           aria-label="Message"
@@ -148,6 +205,7 @@ function ThreadView({ id, onChange }: { id: string; onChange: () => void }) {
           <SendOutlined />
         </button>
       </form>
+      )}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, g, jsonify, request
@@ -5,6 +6,7 @@ from flask import Blueprint, g, jsonify, request
 from auth import current_user, login_required
 from db import get_db
 from ratelimit import limit
+from safety import blocked_sql, is_blocked
 from schema import CATEGORIES
 from social import notify, open_conversation, add_message
 from validation import fail, json_body, text
@@ -21,6 +23,7 @@ MAX_PRICE = Decimal("1000000")
 SELECT = """
     SELECT g.id, COALESCE(u.name, g.name) AS name, g.subject, g.location,
            g.description, g.price, g.category, g.status, g.created_at,
+           g.needed_date, g.hire_status,
            g.user_id IS NOT DISTINCT FROM %(viewer)s
                AND %(viewer)s IS NOT NULL AS owned,
            EXISTS (SELECT 1 FROM saved_gigs s
@@ -41,15 +44,23 @@ SELECT = """
 """
 
 
+def is_past(day):
+    # A day of grace covers members whose clock is behind the server's.
+    return bool(day) and day < date.today() - timedelta(days=1)
+
+
 def serialize(row):
     gig = dict(row)
     gig["price"] = None if gig["price"] is None else float(gig["price"])
     gig["created_at"] = gig["created_at"].isoformat()
+    gig["expired"] = is_past(gig["needed_date"])
+    if gig["needed_date"]:
+        gig["needed_date"] = gig["needed_date"].isoformat()
     if gig["poster_rating"] is not None:
         gig["poster_rating"] = float(gig["poster_rating"])
     if not gig["owned"]:
         # Only the poster sees how many replied and who was hired.
-        del gig["interest_count"], gig["hired_user_id"]
+        del gig["interest_count"], gig["hired_user_id"], gig["hire_status"]
     return gig
 
 
@@ -81,7 +92,20 @@ def price_value(value, label):
     return price
 
 
-def gig_fields(data):
+def date_value(value, current):
+    """The day a gig is needed, or None. A new date may not be in the past."""
+    if value is None or value == "":
+        return None
+    try:
+        day = date.fromisoformat(value)
+    except (TypeError, ValueError):
+        fail("Date needed must look like 2026-01-31.")
+    if value != current and is_past(day):
+        fail("Date needed cannot be in the past.")
+    return day
+
+
+def gig_fields(data, current_date=None):
     category = data.get("category", "Other")
     if category not in CATEGORIES:
         fail("Choose a category from the list.")
@@ -94,6 +118,7 @@ def gig_fields(data):
         "description": text(data, "description", "Description", 2000),
         "price": price,
         "category": category,
+        "needed_date": date_value(data.get("needed_date"), current_date),
     }
 
 
@@ -101,8 +126,9 @@ def alert_saved_searches(gig_id, poster_id):
     """Tell members whose saved search matches a new gig. The caller commits."""
     db = get_db()
     searches = db.execute(
-        "SELECT user_id, filters FROM saved_searches WHERE user_id <> %s",
-        (poster_id,),
+        "SELECT user_id, filters FROM saved_searches WHERE user_id <> %(poster)s "
+        "AND NOT " + blocked_sql("user_id", "%(poster)s"),
+        {"poster": poster_id},
     ).fetchall()
     told = set()
     for search in searches:
@@ -191,6 +217,11 @@ def list_gigs():
         where.append("g.user_id = %(viewer)s")
     else:
         where.append("g.status = 'open'")
+        where.append(
+            "(g.needed_date IS NULL OR g.needed_date >= CURRENT_DATE - 1)"
+        )
+    if view != "mine":
+        where.append("NOT " + blocked_sql("%(viewer)s", "g.user_id"))
 
     conditions, filter_params = build_filters(args)
     where += conditions
@@ -230,9 +261,10 @@ def create_gig():
     fields = gig_fields(json_body())
     db = get_db()
     gig_id = db.execute(
-        "INSERT INTO gigs (user_id, name, subject, location, description, price, category) "
+        "INSERT INTO gigs (user_id, name, subject, location, description, price, "
+        "category, needed_date) "
         "VALUES (%(user_id)s, %(name)s, %(subject)s, %(location)s, %(description)s, "
-        "%(price)s, %(category)s) RETURNING id",
+        "%(price)s, %(category)s, %(needed_date)s) RETURNING id",
         {**fields, "user_id": g.user["id"], "name": g.user["name"]},
     ).fetchone()["id"]
     alert_saved_searches(gig_id, g.user["id"])
@@ -245,12 +277,13 @@ def create_gig():
 def update_gig(gig_id):
     gig = require_owner(gig_id)
     data = json_body()
-    fields = gig_fields({**gig, **data})
+    fields = gig_fields({**gig, **data}, gig["needed_date"])
     status = data.get("status", gig["status"])
     if status not in ("open", "filled"):
         fail("Status must be open or filled.")
     db = get_db()
     hired = gig["hired_user_id"] if status == "filled" else None
+    hire_status = gig["hire_status"] if status == "filled" else None
     if status == "filled" and data.get("hired_user_id") is not None:
         hired = data["hired_user_id"]
         conversation = None
@@ -261,15 +294,19 @@ def update_gig(gig_id):
             ).fetchone()
         if not conversation:
             fail("You can only hire someone who replied to this gig.")
+        if is_blocked(g.user["id"], hired):
+            fail("You cannot hire someone you have blocked, or who blocked you.")
         if hired != gig["hired_user_id"]:
+            hire_status = "pending"  # until they confirm
             notify(hired, g.user["id"], "hired", conversation["id"])
     db.execute(
-        "UPDATE gigs SET hired_user_id = %s WHERE id = %s", (hired, gig_id)
+        "UPDATE gigs SET hired_user_id = %s, hire_status = %s WHERE id = %s",
+        (hired, hire_status, gig_id),
     )
     db.execute(
         "UPDATE gigs SET subject = %(subject)s, location = %(location)s, "
         "description = %(description)s, price = %(price)s, category = %(category)s, "
-        "status = %(status)s WHERE id = %(id)s",
+        "needed_date = %(needed_date)s, status = %(status)s WHERE id = %(id)s",
         {**fields, "status": status, "id": gig_id},
     )
     db.commit()
@@ -321,19 +358,23 @@ def set_interest(gig_id):
             fail("This is your own gig.")
         if gig["poster_id"] is None:
             fail("This gig has no poster to contact.")
-        if gig["status"] != "open":
-            fail("This gig has been filled.")
+        if gig["status"] != "open" or gig["expired"]:
+            fail("This gig is no longer open.")
+        if is_blocked(g.user["id"], gig["poster_id"]):
+            fail("You cannot contact this member.", 403)
         limit("interest", 30, 3600, g.user["id"])
         message = text(json_body(), "message", "Message", 500, required=False)
+        offer = price_value(json_body().get("offer"), "Your price")
         conversation_id = open_conversation(gig_id, g.user["id"])
         if not gig["interested"]:
             notify(gig["poster_id"], g.user["id"], "interest", conversation_id)
             if message:
                 add_message(conversation_id, g.user["id"], message)
         db.execute(
-            "INSERT INTO interests (user_id, gig_id, message) VALUES (%s, %s, %s) "
-            "ON CONFLICT (user_id, gig_id) DO UPDATE SET message = EXCLUDED.message",
-            (g.user["id"], gig_id, message),
+            "INSERT INTO interests (user_id, gig_id, message, offer) "
+            "VALUES (%s, %s, %s, %s) ON CONFLICT (user_id, gig_id) "
+            "DO UPDATE SET message = EXCLUDED.message, offer = EXCLUDED.offer",
+            (g.user["id"], gig_id, message, offer),
         )
     db.commit()
     return "", 204
@@ -344,7 +385,7 @@ def set_interest(gig_id):
 def list_interests(gig_id):
     require_owner(gig_id)
     rows = get_db().execute(
-        "SELECT u.id AS user_id, u.name, u.email, i.message, i.created_at, "
+        "SELECT u.id AS user_id, u.name, u.email, i.message, i.offer, i.created_at, "
         "c.id AS conversation_id FROM interests i "
         "JOIN users u ON u.id = i.user_id "
         "LEFT JOIN conversations c ON c.gig_id = i.gig_id AND c.user_id = i.user_id "
@@ -352,5 +393,12 @@ def list_interests(gig_id):
         (gig_id,),
     ).fetchall()
     return jsonify(
-        [{**row, "created_at": row["created_at"].isoformat()} for row in rows]
+        [
+            {
+                **row,
+                "offer": None if row["offer"] is None else float(row["offer"]),
+                "created_at": row["created_at"].isoformat(),
+            }
+            for row in rows
+        ]
     )
