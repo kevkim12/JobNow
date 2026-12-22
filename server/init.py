@@ -1,21 +1,20 @@
 """Reset the database. This deletes all users, gigs and bookmarks."""
 
-import sqlite3
+import os
+
+import psycopg
+from dotenv import load_dotenv
 
 from schema import init_db
 
+load_dotenv()
+
 
 def create_db():
-    conn = sqlite3.connect("database.db")
-    conn.executescript(
-        """
-        DROP TABLE IF EXISTS saved_gigs;
-        DROP TABLE IF EXISTS gigs;
-        DROP TABLE IF EXISTS users;
-        """
-    )
-    conn.close()
-    init_db("database.db")
+    url = os.environ["DATABASE_URL"]
+    with psycopg.connect(url) as conn:
+        conn.execute("DROP TABLE IF EXISTS saved_gigs, gigs, users")
+    init_db(url)
 
 
 create_db()

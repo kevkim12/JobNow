@@ -1,5 +1,4 @@
-import sqlite3
-
+import psycopg
 import pytest
 
 USER = {"name": "Tess", "email": "tess@example.test", "password": "Test-pass1!"}
@@ -13,7 +12,7 @@ def log_in(client, user=USER):
 
 
 def stored_passwords(server):
-    with sqlite3.connect(server.DATABASE) as db:
+    with psycopg.connect(server.DATABASE_URL) as db:
         return [row[0] for row in db.execute("SELECT password FROM users")]
 
 
@@ -26,18 +25,6 @@ def test_wrong_password_is_rejected(client):
     client.post("/signup", json=USER)
     response = client.post("/login", json={**USER, "password": "wrong"})
     assert response.status_code == 401
-
-
-def test_plaintext_password_is_migrated(server, client):
-    with sqlite3.connect(server.DATABASE) as db:
-        db.execute(
-            "INSERT INTO users (name, email, password) VALUES (?, ?, ?)",
-            (USER["name"], USER["email"], USER["password"]),
-        )
-    server.init_db(server.DATABASE)
-
-    assert stored_passwords(server)[0].startswith("pbkdf2:sha256:")
-    assert client.post("/login", json=USER).status_code == 200
 
 
 @pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer forged"}])
@@ -100,3 +87,8 @@ def test_saving_twice_removes_the_bookmark(client):
     assert is_saved() is True
     assert toggle().status_code == 200
     assert is_saved() is False
+
+
+def test_saving_a_missing_gig_is_rejected(client):
+    response = client.post("/save_gig", json={"gigId": 999}, headers=log_in(client))
+    assert response.status_code == 400

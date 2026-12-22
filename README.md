@@ -16,7 +16,7 @@ JobNow is a work marketplace for people who want to move quickly between flexibl
 - Python
 - Flask
 - Flask-Cors
-- SQLite
+- PostgreSQL
 - RapidAPI JSearch API
 - Render
 
@@ -25,7 +25,7 @@ JobNow is a work marketplace for people who want to move quickly between flexibl
 - Responsive landing page that introduces JobNow and routes users to gigs or jobs.
 - Gig marketplace with searchable local posts, pricing, location details, and descriptions.
 - Create-gig modal for posting new short-term work opportunities.
-- User signup and login backed by a Flask API and SQLite database.
+- User signup and login backed by a Flask API and PostgreSQL database.
 - Bookmarking flow for saving and removing gigs from a personal shortlist.
 - Saved gigs page that loads a user's bookmarked gig posts.
 - Job search page that fetches external listings from the JSearch API.
@@ -77,6 +77,8 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
+The server tests need PostgreSQL. They use `postgresql://localhost/jobnow` unless `TEST_DATABASE_URL` is set, and work in temporary schemas without touching your data.
+
 ```bash
 cd client
 npm test
@@ -90,6 +92,7 @@ GitHub Actions runs these tests, lints and builds the client, and checks the Doc
 
 - Node.js and npm
 - Python 3
+- PostgreSQL, running locally
 - A RapidAPI account with access to the JSearch API
 
 ### Server Setup
@@ -104,7 +107,7 @@ GitHub Actions runs these tests, lints and builds the client, and checks the Doc
 
    ```env
    FLASK_SECRET_KEY=replace-with-a-long-random-value
-   DATABASE_URL=sqlite:///database.db
+   DATABASE_URL=postgresql://localhost/jobnow
    ```
 
    `FLASK_SECRET_KEY` signs login tokens, and the server will not start without it. Generate one with:
@@ -135,7 +138,13 @@ GitHub Actions runs these tests, lints and builds the client, and checks the Doc
    pip install -r requirements.txt
    ```
 
-5. Optional: reset the database. The server creates any missing tables on startup, so this is only needed to delete all existing data.
+5. Create the database, once:
+
+   ```bash
+   createdb jobnow
+   ```
+
+   Optional: reset the database. The server creates any missing tables on startup, so this is only needed to delete all existing data.
 
    ```bash
    python init.py

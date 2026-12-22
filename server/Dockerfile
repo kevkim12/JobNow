@@ -7,9 +7,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY schema.py server.py ./
 
-RUN useradd --system app && mkdir /data && chown app /data
+RUN useradd --system app
 USER app
 
-ENV DATABASE_URL=sqlite:////data/database.db
 EXPOSE 5000
 CMD ["gunicorn", "--bind", "0.0.0.0:5000", "server:app"]

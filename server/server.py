@@ -1,14 +1,15 @@
 import os
-import sqlite3
 from functools import wraps
 
+import psycopg
 from dotenv import load_dotenv
 from flask import Flask, request, jsonify, g
 from flask_cors import CORS
 from itsdangerous import BadSignature, URLSafeTimedSerializer
-from werkzeug.security import check_password_hash
+from psycopg.rows import dict_row
+from werkzeug.security import check_password_hash, generate_password_hash
 
-from schema import hash_password, init_db
+from schema import init_db
 
 load_dotenv()
 
@@ -23,20 +24,16 @@ if not app.secret_key:
 TOKEN_MAX_AGE = 7 * 24 * 60 * 60  # seconds
 tokens = URLSafeTimedSerializer(app.secret_key, salt="auth-token")
 
-database_url = os.getenv("DATABASE_URL", "sqlite:///database.db")
+DATABASE_URL = os.getenv("DATABASE_URL", "")
+if not DATABASE_URL.startswith(("postgres://", "postgresql://")):
+    raise RuntimeError("DATABASE_URL must be a postgresql:// URL.")
 
-if database_url.startswith("sqlite:///"):
-    DATABASE = database_url.split("sqlite:///")[-1]
-else:
-    raise ValueError("Currently, only SQLite database URLs are supported.")
-
-init_db(DATABASE)
+init_db(DATABASE_URL)
 
 def get_db():
     db = getattr(g, "_database", None)
     if db is None:
-        db = g._database = sqlite3.connect(DATABASE)
-    db.row_factory = sqlite3.Row
+        db = g._database = psycopg.connect(DATABASE_URL, row_factory=dict_row)
     return db
 
 @app.teardown_appcontext
@@ -57,7 +54,7 @@ def login_required(view):
             user_id = tokens.loads(token, max_age=TOKEN_MAX_AGE)
         except BadSignature:  # also covers expired tokens
             return jsonify({"error": "Please log in again."}), 401
-        user = get_db().execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
+        user = get_db().execute("SELECT id FROM users WHERE id = %s", (user_id,)).fetchone()
         if not user:
             return jsonify({"error": "Please log in again."}), 401
         g.user_id = user["id"]
@@ -71,11 +68,11 @@ def signup():
     data = request.json
     cursor = db.cursor()
     try:
-        cursor.execute("INSERT INTO users (name, email, password) VALUES (?, ?, ?)",
-                    (data["name"], data["email"], hash_password(data["password"])))
+        cursor.execute("INSERT INTO users (name, email, password) VALUES (%s, %s, %s)",
+                    (data["name"], data["email"], generate_password_hash(data["password"], method="pbkdf2:sha256")))
         db.commit()
         return jsonify({"message": "User created successfully"}), 201
-    except sqlite3.IntegrityError as e:
+    except psycopg.IntegrityError as e:
         return jsonify({"error": str(e)}), 400
     except Exception as e:
         return jsonify({"error": "Server error", "details": str(e)}), 500
@@ -85,7 +82,7 @@ def login():
     db = get_db()
     data = request.json
     cursor = db.cursor()
-    cursor.execute("SELECT * FROM users WHERE email = ?", (data["email"],))
+    cursor.execute("SELECT * FROM users WHERE email = %s", (data["email"],))
     user = cursor.fetchone()
     if user and check_password_hash(user["password"], data["password"]):
         return jsonify({"message": "Login successful", "token": tokens.dumps(user["id"])}), 200
@@ -97,7 +94,7 @@ def create_gig():
     db = get_db()
     data = request.json
     cursor = db.cursor()
-    cursor.execute("INSERT INTO gigs (name, subject, location, description, price) VALUES (?, ?, ?, ?, ?)",
+    cursor.execute("INSERT INTO gigs (name, subject, location, description, price) VALUES (%s, %s, %s, %s, %s)",
                 (data["name"], data["subject"], data["location"], data["description"], data["price"]))
     db.commit()
     return jsonify({"message": "Gig created successfully"}), 201
@@ -106,7 +103,7 @@ def create_gig():
 def get_gigs():
     db = get_db()
     cursor = db.cursor()
-    cursor.execute("SELECT * FROM gigs")
+    cursor.execute("SELECT * FROM gigs ORDER BY id")
     gigs = cursor.fetchall()
     return jsonify([dict(gig) for gig in gigs]), 200
 
@@ -119,19 +116,19 @@ def save_gig():
     gig_id = data["gigId"]
     cursor = db.cursor()
 
-    cursor.execute("SELECT * FROM saved_gigs WHERE user_id = ? AND gig_id = ?", (user_id, gig_id))
+    cursor.execute("SELECT * FROM saved_gigs WHERE user_id = %s AND gig_id = %s", (user_id, gig_id))
     existing = cursor.fetchone()
 
     try:
         if existing:
-            cursor.execute("DELETE FROM saved_gigs WHERE user_id = ? AND gig_id = ?", (user_id, gig_id))
+            cursor.execute("DELETE FROM saved_gigs WHERE user_id = %s AND gig_id = %s", (user_id, gig_id))
             db.commit()
             return jsonify({"message": "Bookmark removed"}), 200
         else:
-            cursor.execute("INSERT INTO saved_gigs (user_id, gig_id) VALUES (?, ?)", (user_id, gig_id))
+            cursor.execute("INSERT INTO saved_gigs (user_id, gig_id) VALUES (%s, %s)", (user_id, gig_id))
             db.commit()
             return jsonify({"message": "Bookmark added"}), 201
-    except sqlite3.IntegrityError as e:
+    except psycopg.IntegrityError as e:
         db.rollback()
         return jsonify({"error": str(e)}), 400
     except Exception as e:
@@ -150,7 +147,7 @@ def check_gig():
     db = get_db()
     cursor = db.cursor()
     try:
-        cursor.execute("SELECT 1 FROM saved_gigs WHERE user_id = ? AND gig_id = ?", (user_id, gig_id))
+        cursor.execute("SELECT 1 FROM saved_gigs WHERE user_id = %s AND gig_id = %s", (user_id, gig_id))
         is_saved = cursor.fetchone()
         if is_saved:
             return jsonify({"saved": True}), 200
@@ -170,7 +167,8 @@ def load_saved():
         cursor.execute("""
             SELECT gigs.* FROM gigs
             JOIN saved_gigs ON gigs.id = saved_gigs.gig_id
-            WHERE saved_gigs.user_id = ?
+            WHERE saved_gigs.user_id = %s
+            ORDER BY gigs.id
         """, (user_id,))
         saved_gigs = cursor.fetchall()
         return jsonify([dict(gig) for gig in saved_gigs]), 200
