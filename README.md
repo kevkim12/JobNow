@@ -55,6 +55,35 @@ JobNow is a work marketplace for people who want to move quickly between flexibl
   </tr>
 </table>
 
+## Run with Docker
+
+1. Copy `.env.example` to `.env` and set `FLASK_SECRET_KEY`.
+
+2. Build and start both apps:
+
+   ```bash
+   docker compose up --build
+   ```
+
+3. Open http://localhost:8080. The API runs on port 5000. If a port is taken, set `CLIENT_PORT` or `SERVER_PORT` in `.env`.
+
+The database is kept in a Docker volume. `docker compose down -v` deletes it.
+
+## Tests
+
+```bash
+cd server
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+```bash
+cd client
+npm test
+```
+
+GitHub Actions runs these tests, lints and builds the client, and checks the Docker setup on pull requests and on pushes to `main` and `dev`.
+
 ## Setup Instructions
 
 ### Prerequisites
