@@ -1,6 +1,6 @@
 # JobNow
 
-Production Website Link: https://jobnow.onrender.com/ (not up to date)
+Production Website Link: https://jobnow.onrender.com/
 
 JobNow is a work marketplace for people who want to move quickly between flexible local gigs and longer-term job opportunities. The app gives users a polished landing page, a searchable gigs board, a job-search view powered by JSearch, account creation and login, and a saved-gigs workspace for keeping track of promising short-term work.
 
